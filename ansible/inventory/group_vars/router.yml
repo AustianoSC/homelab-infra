@@ -63,3 +63,4 @@ wg_peers:
   - { name: gf-macbook, peer_id: 7681, group: tunnel, address: 10.0.0.5/32, public_key: MUr5lPYFHYQ18qBKJ22XbJlORday1Ez87wkX2roCVQk= }
   - { name: friend-1, peer_id: 6738, group: players, address: 10.0.0.6/32, public_key: qwUboSflNlUu0Q2ZxYtwYmP1eSqRrKZ3Iky8tXTnd3U= }
   - { name: friend-2, peer_id: 3489, group: players, address: 10.0.0.7/32, public_key: oJgJXUZj0+SpDY+01KRBXBq0Oh+rPQPR/oBbPyvVxzU= }
+  - { name: steamdeck, peer_id: 5252, group: players, address: 10.0.0.8/32, public_key: nEOP1nj0djcDIFr7lUpPzmPnwJDD6yJOiU84WiPnD3Q= }
