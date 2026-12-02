@@ -112,8 +112,6 @@ tracked from the day they land.
     timezone: "America/Los_Angeles",
     schedule: ["* 0-5 * * 6"],
     minimumReleaseAge: "3 days",
-    // The old Docker Compose Palworld, kept only until VM 200 is retired.
-    ignorePaths: ["apps/**"],
     major: { dependencyDashboardApproval: true },
 
     "pre-commit": { enabled: true },

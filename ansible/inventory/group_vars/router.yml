@@ -18,7 +18,6 @@ wg_server:
 # router lists them in a client's AllowedIPs. A new game inside 192.168.8.48/29
 # needs nothing here; anything outside it is one more entry.
 wg_game_destinations: &game_destinations
-  - { name: palworld-vm, to: lan, dest_ip: 192.168.8.119, proto: [udp], dest_port: 8211 }  # until VM 200 is retired
   - { name: games, to: lan, dest_ip: 192.168.8.48/29, proto: [tcp, udp, icmp] }
 
 # Each group is a set of peers and the places they may reach.

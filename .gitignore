@@ -20,9 +20,6 @@ crash.log
 kubeconfig
 *.kubeconfig
 
-# Game server runtime data (bind mount target)
-apps/palworld/palworld/
-
 # Palworld save data must never land in git
 *.sav
 *.zip

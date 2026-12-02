@@ -69,7 +69,7 @@ Design choices and their trade-offs are recorded in [docs/adr](docs/adr).
 - [x] MetalLB giving Services fixed LAN addresses
 - [x] Lint CI (OpenTofu, Ansible, secret scanning)
 - [x] GitOps with Argo CD ([phase 2](docs/plans/phase-2-gitops-palworld.md))
-- [x] Palworld running on the cluster (phase 2); the old VM is kept, shut down, until it's retired
+- [x] Palworld running on the cluster, old VM retired (phase 2)
 - [x] Secrets from 1Password via External Secrets, encrypted at rest in k3s ([phase 3](docs/plans/phase-3-external-secrets.md))
 - [x] Router WireGuard peers and firewall rules managed by Ansible ([phase 4](docs/plans/phase-4-router-as-code.md))
 - [x] Internal `.internal` DNS names managed by Ansible, in dnsmasq on the router ([phase 4b](docs/plans/phase-4b-router-dns.md))
@@ -198,10 +198,9 @@ Palworld starts with an empty world.
 ```
 infra/       OpenTofu: Proxmox VMs for the k3s nodes, Ansible inventory
 ansible/     Ansible: node baseline and k3s install; roles/router for the router's
-             WireGuard peers and firewall rules
+             WireGuard peers, firewall rules and internal DNS
 kubernetes/  What Argo CD deploys: argocd/ (itself and the app list),
-             infra/ (MetalLB), apps/ (Palworld)
-apps/        Workloads still outside the cluster (Docker Compose)
+             infra/ (MetalLB, External Secrets), apps/ (Palworld)
 docs/        adr/ decision records, plans/ runbooks, bootstrap.md one-time setup
 Makefile     Entry points for all of the above
 ```
@@ -269,7 +268,6 @@ line is there.
 | --- | --- |
 | Router, AdGuard DNS (`router.internal`) | `192.168.8.1` |
 | Proxmox host (`homelab.internal`) | `192.168.8.150` |
-| Palworld VM (shut down) | `192.168.8.119` |
 | k3s nodes (`k3s-cp-1.internal`, `k3s-worker-1.internal`, `k3s-worker-2.internal`) | `192.168.8.11` - `192.168.8.13` |
 | MetalLB `games` pool | `192.168.8.48/29`: Palworld `.48` (`palworld.internal`), the rest free for future games |
 | MetalLB `general` pool | `192.168.8.56/29`: Traefik `.56`, Argo CD `.57` (`argocd.internal`) |
@@ -288,4 +286,4 @@ line is there.
 | Backups | 2TB 7200rpm HDD | `hdd-2tb` |
 
 The 32GB memory ceiling is the defining constraint of this project: the three
-nodes take 27GB, which is why the old 20GB Palworld VM has to stay shut down.
+nodes take 27GB, leaving about 4GB for the Proxmox host.

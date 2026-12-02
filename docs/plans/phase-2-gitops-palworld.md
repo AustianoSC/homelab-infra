@@ -47,8 +47,8 @@ and nothing was deployed by hand except Argo CD itself.
 
 - [x] **2. Create the Palworld Secret.** (As written for phase 2: `make
   palworld-secret` was removed in phase 3, where External Secrets creates the
-  Secret instead.) The namespace and Secret have to exist
-  before the first start; `make up` does this, or on its own:
+  Secret instead.) The namespace and Secret have to exist before the first
+  start; `make up` does this, or on its own:
   ```bash
   make palworld-secret
   ```
@@ -67,7 +67,7 @@ and nothing was deployed by hand except Argo CD itself.
   It stays in `Progressing` for a minute or two, because Argo CD's own Service
   can't get `192.168.8.57` until it has synced MetalLB.
 
-- [ ] **4. Hand MetalLB over.** Argo CD now manages the existing release, but
+- [x] **4. Hand MetalLB over.** Argo CD now manages the existing release, but
   Helm still holds its own record of it. Remove only that record, so there is a
   single owner:
   ```bash
@@ -76,7 +76,7 @@ and nothing was deployed by hand except Argo CD itself.
   This deletes Helm's bookkeeping Secret, not MetalLB. Wait until the `metallb`
   Application is `Synced` and `Healthy` first.
 
-- [ ] **5. Check it.**
+- [x] **5. Check it.**
   | Check | Command | Expected |
   | --- | --- | --- |
   | Applications | `kubectl -n argocd get applications` | `root`, `metallb`, `metallb-pools` Synced and Healthy. `palworld` is Synced but Progressing: its volume waits for a pod, which is expected until part 2 |
@@ -163,11 +163,11 @@ stopped, and the VM hasn't run since), and part 1 is done.
   to** `192.168.8.119` so a rollback still works. This is the last change to
   their configs: later games land in the same block.
 
-- [ ] **10. Test it yourself first.** Over WireGuard, connect to
+- [x] **10. Test it yourself first.** Over WireGuard, connect to
   `palworld.internal:8211` with the server password. Check that your character,
   pals and base are there, then ask a friend to join.
 
-- [ ] **11. Burn in for a week.** Watch `kubectl top pod -n palworld` for
+- [x] **11. Burn in for a week.** Watch `kubectl top pod -n palworld` for
   memory and `kubectl -n palworld get pod` for restarts. The nightly 05:00
   reboot makes the container exit, and Kubernetes restarts it, so the restart
   count goes up by one a night (6 after 6 days) and the last restart should be
@@ -178,7 +178,7 @@ stopped, and the VM hasn't run since), and part 1 is done.
   one before it, which is the one that ran through the 03:00 backup and 04:00
   update check.
 
-- [ ] **12. Retire the VM.** Only after a week of stable play:
+- [x] **12. Retire the VM.** Only after a week of stable play:
   ```bash
   # A fresh copy of the live world, from the cluster
   mkdir -p ~/backups/palworld-cluster-$(date +%F)
@@ -192,8 +192,8 @@ stopped, and the VM hasn't run since), and part 1 is done.
   Backups). Remove `192.168.8.119` from the firewall rule and friends'
   `AllowedIPs` (leaving it in is harmless if a friend doesn't update), and its
   DHCP reservation. In the repo, remove `apps/palworld/compose.yaml` and
-  `apps/palworld/.env.tpl`, and update `apps/palworld/README.md`, whose
-  save-migration notes are still worth keeping.
+  `apps/palworld/.env.tpl`, and move `apps/palworld/README.md` to
+  `kubernetes/apps/palworld/README.md`, keeping its save-migration notes.
 
 ## Rolling back
 
