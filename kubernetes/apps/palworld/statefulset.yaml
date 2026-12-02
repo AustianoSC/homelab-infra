@@ -31,7 +31,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: palworld
-          image: thijsvanloef/palworld-server-docker:v2.8.0
+          image: thijsvanloef/palworld-server-docker:v2.8.1
           ports:
             - name: game
               containerPort: 8211
@@ -49,8 +49,8 @@ spec:
             # PUBLIC_IP is deliberately unset: clients connect to the Service's
             # LAN address over WireGuard. Set it to 192.168.8.48 only if
             # clients fail to connect.
-            - { name: SERVER_NAME, value: "Austin's Homelab Palworld" }
-            - { name: SERVER_DESCRIPTION, value: "Running on Kubernetes, reachable over WireGuard" }
+            - { name: SERVER_NAME, value: "Austin's Palworld Server" }
+            - { name: SERVER_DESCRIPTION, value: "Austin's Palworld Server" }
             # Not listed publicly; friends connect by address over WireGuard.
             - { name: COMMUNITY, value: "false" }
             - { name: CROSSPLAY_PLATFORMS, value: "(Steam)" }
