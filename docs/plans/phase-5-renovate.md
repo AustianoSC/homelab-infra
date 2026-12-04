@@ -49,7 +49,6 @@ tracked from the day they land.
   `tofu_version`) and pre-commit hooks without help. The
   versions in plain variables need a comment on the line directly above,
   which the custom manager in step 4 reads.
-
   `Makefile`:
   ```make
   # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
@@ -57,13 +56,11 @@ tracked from the day they land.
   ```
   `scripts/validate_k8s.py` reads this variable with a regex anchored on
   `ARGOCD_CHART_VERSION`, so the extra comment line doesn't affect it.
-
   `ansible/inventory/group_vars/all.yml`:
   ```yaml
   # renovate: datasource=github-releases depName=k3s-io/k3s
   k3s_version: v1.36.5+k3s1
   ```
-
   `.github/workflows/lint.yml`: `tofu_version` is already extracted by the
   built-in `github-actions` manager (adding a `# renovate:` comment there would
   track it twice), so only ansible-lint moves from the `run` line into a
@@ -100,7 +97,7 @@ tracked from the day they land.
   (matching `kubernetes/infra/external-secrets/values.yaml`). Otherwise every
   MetalLB PR leaves the README out of date.
 
-- [x] **4. Write `.github/renovate.json5`.**
+- [x] **4. Write** `.github/renovate.json5`**.**
   ```json5
   // Dependency updates. Run by the hosted Mend Renovate GitHub App; see
   // docs/adr/0011-renovate-for-dependency-updates.md.
@@ -208,16 +205,13 @@ tracked from the day they land.
   `engines.node` to LTS releases, so on an odd-numbered Node such as 25 an
   unpinned `npx --package renovate` silently installs Renovate 37 (which
   rejects `managerFilePatterns`) and lacks prebuilt `re2` binaries.
-
   | Check | Command | Expected |
   | --- | --- | --- |
   | Valid config | `npx --yes --package renovate@latest -- renovate-config-validator --strict` | `Config validated successfully against 1 file(s)` |
   | What it finds | `LOG_LEVEL=debug npx --yes --package renovate@latest -- renovate --platform=local --dry-run=lookup 2>&1 \| tee /tmp/renovate.log` | The dependencies listed below, each with its current version |
-
   Omit the filename argument to `renovate-config-validator`: passing a path
   makes it validate as a self-hosted global config unless `--no-global` is also
   passed.
-
   In the log, search for `packageFiles with updates`. It should list:
   MetalLB and External Secrets (`argocd`, with the `homelab-infra.git` `main`
   sources disabled), the Palworld image (`kubernetes`), `argo-cd` and
@@ -231,16 +225,10 @@ tracked from the day they land.
   Then add the validator to `.pre-commit-config.yaml` so a broken config
   can't be committed. Pin `rev` to the latest tag from
   `git ls-remote --tags --refs https://github.com/renovatebot/pre-commit-hooks.git | tail -n 1`
-  (note: bare SemVer such as `45.9.1`, **no `v` prefix**; Renovate keeps it
+  (note: bare SemVer such as `45.9.1`, **no** `v` **prefix**; Renovate keeps it
   current from then on), and pass `--no-global` because `pre-commit` supplies
   the filename as a positional argument:
-  ```yaml
-    - repo: https://github.com/renovatebot/pre-commit-hooks
-      rev: <latest tag, no v prefix>
-      hooks:
-        - id: renovate-config-validator
-          args: [--strict, --no-global]
-  ```
+
   Run `pre-commit run renovate-config-validator --all-files` to verify the hook
   installs and passes (`pre-commit` provisions its own LTS Node via `nodeenv`).
 
@@ -254,7 +242,7 @@ tracked from the day they land.
   `docs/bootstrap.md`, add installing the app and the branch ruleset as
   one-time setup.
 
-- [ ] **7. Verify, commit and push** steps 1 to 6. Run `make lint` and
+- [x] **7. Verify, commit and push** steps 1 to 6. Run `make lint` and
   `pre-commit run --all-files` locally first. CI should pass unchanged: the
   ansible-lint and OpenTofu versions are the same, only written differently.
   *(Autonomous agent handoff stops after local verification / commit unless
@@ -262,32 +250,29 @@ tracked from the day they land.
 
 ## Part 2: Turn it on
 
-- [ ] **8. Protect `main` so auto-merge waits for CI.** In the repo on GitHub:
+- [x] **8. Protect** `main` **so auto-merge waits for CI.** In the repo on GitHub:
   1. Settings, General: tick **Allow auto-merge**.
   2. Settings, Rules, Rulesets: a new branch ruleset for `main`, with
-     **Require status checks to pass** listing the four lint jobs
-     (`OpenTofu fmt, validate, tflint`, `ansible-lint`,
-     `Kubernetes manifests (helm template, kubeconform)`, `gitleaks`). Add the
-     **Repository admin** role to the bypass list, so your own pushes to
-     `main` keep working as they do now.
 
+     **Require status checks to pass** listing the four lint jobs
+       (`OpenTofu fmt, validate, tflint`, `ansible-lint`,
+       `Kubernetes manifests (helm template, kubeconform)`, `gitleaks`). Add the
+       **Repository admin** role to the bypass list, so your own pushes to
+       `main` keep working as they do now.
   Without this, an auto-merge PR could merge before CI finishes.
 
-- [ ] **9. Install the app.** Install the
+- [x] **9. Install the app.** Install the
   [Renovate GitHub App](https://github.com/apps/renovate) with **Only select
   repositories**: `homelab-infra`. The config is already on `main`, so it
   skips its onboarding PR (if it opens one anyway, close it). Within an hour
   or so:
-
   | Check | Where | Expected |
   | --- | --- | --- |
   | Dashboard | Issues | A `Dependency Dashboard` issue listing every dependency from step 5 |
   | Runs | [developer.mend.io](https://developer.mend.io), sign in with GitHub | A job per run, with logs. The first place to look when something is missing |
   | Labels | Issues, Labels | `deploys-on-merge` and `needs-make` appear with the first PRs that use them |
-
   PRs only open in the Friday window. To get the first round sooner, tick
   the boxes in the dashboard; ticked items ignore the schedule.
-
   Leave Dependabot **alerts** on (Settings, Advanced Security): Renovate reads
   them and opens security PRs immediately. Don't add a `dependabot.yml`, or
   both tools open PRs for the same thing.
@@ -297,58 +282,63 @@ tracked from the day they land.
 - [ ] **10. Work through the first PRs, in this order.** The first round is the
   biggest, because nothing has been updated by a tool before.
   1. **CI and tooling** (one grouped PR): merges itself when CI passes. If
+
      CI fails, read why before re-running; that's the case auto-merge is
-     meant to stop.
+       meant to stop.
   2. **Charts** (`deploys-on-merge`), one at a time: read the release notes,
+
      merge, then check the Application is Synced and Healthy before the next.
-     External Secrets: also check `kubectl get clustersecretstore onepassword`
-     is still `Valid`.
+       External Secrets: also check `kubectl get clustersecretstore onepassword`
+       is still `Valid`.
   3. **Providers** (`needs-make`): check the PR changed
+
      `infra/.terraform.lock.hcl` as well as the constraint. If it didn't, or CI
-     fails on the lock, check out the branch and run
-     `cd infra && tofu init -upgrade && tofu providers lock -platform=linux_amd64 -platform=darwin_arm64`,
-     push, then merge and run `make plan` (no changes expected).
+       fails on the lock, check out the branch and run
+       `cd infra && tofu init -upgrade && tofu providers lock -platform=linux_amd64 -platform=darwin_arm64`,
+       push, then merge and run `make plan` (no changes expected).
   4. **Palworld**: when nobody is online.
   5. **k3s** last, on its own: etcd snapshot, merge, `make cluster`, then
+
      `kubectl get nodes` shows the new version on all three nodes and every
-     Application is Healthy.
+       Application is Healthy.
   6. Tick the phase 5 checkbox in `README.md`.
 
 ## Rolling back
 
 - **A bad update:** revert the merge commit. For anything under
-  `kubernetes/`, Argo CD rolls back to the previous chart or image. For
-  `needs-make` changes, revert and run the same `make` target.
+`kubernetes/`, Argo CD rolls back to the previous chart or image. For
+`needs-make` changes, revert and run the same `make` target.
 - **k3s can't be downgraded** by changing the version back. Restore the
-  snapshot taken before the upgrade
-  ([k3s etcd-snapshot](https://docs.k3s.io/cli/etcd-snapshot)), or rebuild.
-  This is why that PR asks for a snapshot first.
+snapshot taken before the upgrade
+([k3s etcd-snapshot](https://docs.k3s.io/cli/etcd-snapshot)), or rebuild.
+This is why that PR asks for a snapshot first.
 - **Renovate itself:** add `enabled: false` to the config to pause it, or
-  uninstall the app. Nothing on the cluster depends on it.
+uninstall the app. Nothing on the cluster depends on it.
 
 ## Notes
 
 - **Checked by hand,** every few months: the Ubuntu cloud image in
-  `infra/image.tf` (dated URL plus checksum) and kubeconform in `lint.yml`
-  (version plus sha256 of the tarball). A new cloud image only matters for VMs
-  created after the change.
+`infra/image.tf` (dated URL plus checksum) and kubeconform in `lint.yml`
+(version plus sha256 of the tarball). A new cloud image only matters for VMs
+created after the change.
 - **Argo CD doesn't manage itself.** Its chart is installed by `make argocd`,
-  which is why its PR is `needs-make`. Moving Argo CD into its own Application
-  would make it `deploys-on-merge` like the other charts; a separate change
-  if it's ever worth it.
+which is why its PR is `needs-make`. Moving Argo CD into its own Application
+would make it `deploys-on-merge` like the other charts; a separate change
+if it's ever worth it.
 - **Personal projects later:** an app image added under `kubernetes/apps/` is
-  picked up by the `kubernetes` manager with no config change, so a new tag
-  becomes a PR. That covers what Argo CD Image Updater would do, with a commit
-  per deploy. A private GHCR image needs a `hostRules` entry with a read-only
-  token, stored as a secret in the Mend developer portal, not in the repo.
+picked up by the `kubernetes` manager with no config change, so a new tag
+becomes a PR. That covers what Argo CD Image Updater would do, with a commit
+per deploy. A private GHCR image needs a `hostRules` entry with a read-only
+token, stored as a secret in the Mend developer portal, not in the repo.
 - **Self-hosting** (a CronJob in the cluster, with a GitHub App key through
-  External Secrets) is possible later as a portfolio exercise. It gains
-  nothing over the hosted app here, and stops when the cluster does.
+External Secrets) is possible later as a portfolio exercise. It gains
+nothing over the hosted app here, and stops when the cluster does.
 - **Noise:** if a week brings too many PRs, group the charts as well
-  (`groupName` on the `kubernetes/**` rule), or move the schedule to monthly.
+(`groupName` on the `kubernetes/**` rule), or move the schedule to monthly.
 
 ## After phase 5
 
 1. Observability (VictoriaMetrics and Grafana), phase 6. Its charts get
+
    Renovate PRs from the start.
 2. Nice to have: off-host backups of the Palworld volume, and Reloader.
