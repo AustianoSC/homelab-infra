@@ -1,0 +1,36 @@
+# Plain manifests for the monitoring namespace: Grafana's ExternalSecret, and
+# later any custom scrape configs. Only externalsecret.yaml is picked up: the
+# rest of the directory (values.yaml) isn't a Kubernetes manifest.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-config
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AustianoSC/homelab-infra.git
+    targetRevision: main
+    path: kubernetes/infra/monitoring
+    directory:
+      include: externalsecret.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # The namespace is created by the monitoring Application; whichever syncs
+      # first creates it.
+      - CreateNamespace=true
+      # On a fresh cluster the ExternalSecret CRD may not exist yet. Skip the
+      # check that would fail on that, and retry.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

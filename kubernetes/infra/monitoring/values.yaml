@@ -1,0 +1,174 @@
+# Helm values for the victoria-metrics-k8s-stack chart (version pinned in
+# kubernetes/argocd/applications/monitoring.yaml): metrics (VictoriaMetrics),
+# logs (VictoriaLogs) and Grafana. See docs/adr/0012-victoriametrics-for-observability.md.
+#
+# Everything with state or a control loop is pinned to k3s-worker-2 (8GB RAM,
+# 50GB data disk), so metrics and logs never compete with Palworld on
+# k3s-worker-1 (14Gi limit). Only the node-exporter and vlagent DaemonSets run
+# on every node, including the control plane.
+
+# Argo CD installs this chart with a releaseName; the chart's scrape selectors
+# need to be told the name, or they match nothing.
+argocdReleaseOverride: monitoring
+
+victoria-metrics-operator:
+  nodeSelector:
+    kubernetes.io/hostname: k3s-worker-2
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+syncJob:
+  nodeSelector:
+    kubernetes.io/hostname: k3s-worker-2
+
+# Metrics store.
+vmsingle:
+  spec:
+    retentionPeriod: "30d"
+    nodeSelector:
+      kubernetes.io/hostname: k3s-worker-2
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+    storage:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 15Gi
+
+# Scrapes the cluster and writes to vmsingle.
+vmagent:
+  spec:
+    scrapeInterval: 30s
+    nodeSelector:
+      kubernetes.io/hostname: k3s-worker-2
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+
+# Stays on: it computes the recording rules the bundled Kubernetes dashboards
+# read, and without them several panels show no data. Alertmanager is off, so
+# alerts go nowhere (blackhole) until alerting is wanted.
+vmalert:
+  spec:
+    nodeSelector:
+      kubernetes.io/hostname: k3s-worker-2
+    extraArgs:
+      notifier.blackhole: "true"
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+alertmanager:
+  enabled: false
+
+# Log store.
+vlsingle:
+  enabled: true
+  spec:
+    retentionPeriod: "14d"
+    nodeSelector:
+      kubernetes.io/hostname: k3s-worker-2
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+    storage:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi
+
+# A DaemonSet that tails every pod's logs on its node and ships them to
+# vlsingle. It tolerates the control-plane taint so k3s-cp-1 is covered.
+vlagent:
+  enabled: true
+  spec:
+    tolerations:
+      - operator: Exists
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi
+
+grafana:
+  nodeSelector:
+    kubernetes.io/hostname: k3s-worker-2
+  # Stateless: the datasources and dashboards come from ConfigMaps (Git), and a
+  # volume would block upgrades, since a ReadWriteOnce volume can't be shared
+  # by the old and new pod.
+  persistence:
+    enabled: false
+  # The VictoriaLogs datasource is a plugin Grafana downloads at start-up.
+  plugins:
+    - victoriametrics-logs-datasource
+  # The login comes from the ExternalSecret in externalsecret.yaml.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Served by Traefik at http://grafana.internal (192.168.8.56), a name in
+  # dns_records in ansible/inventory/group_vars/router.yml.
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - grafana.internal
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+kube-state-metrics:
+  nodeSelector:
+    kubernetes.io/hostname: k3s-worker-2
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+
+# A DaemonSet on all three nodes; the chart already tolerates the control-plane
+# taint.
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+
+# k3s runs etcd, the controller manager, the scheduler and kube-proxy inside its
+# own process on 127.0.0.1, not as pods, so these scrape targets would only show
+# as down. See the notes in docs/plans/phase-6-observability.md to turn them on.
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+defaultRules:
+  groups:
+    etcd:
+      enabled: false

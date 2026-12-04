@@ -51,6 +51,7 @@ dns_records:
   - { name: k3s-worker-2.internal, ip: 192.168.8.13 }
   - { name: palworld.internal, ip: 192.168.8.48 }
   - { name: argocd.internal, ip: 192.168.8.57 }
+  - { name: grafana.internal, ip: 192.168.8.56 }
 
 # peer_id is the number in the router's section name (peer_1785). A new peer
 # needs an unused one. To remove a peer, add `state: absent` to its entry and

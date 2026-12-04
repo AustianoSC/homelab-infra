@@ -1,0 +1,39 @@
+# Metrics, logs and Grafana: the upstream victoria-metrics-k8s-stack chart, with
+# this repo's values.yaml. Grafana's ExternalSecret is a separate Application
+# (monitoring-config.yaml) because it is plain manifests.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://victoriametrics.github.io/helm-charts/
+      chart: victoria-metrics-k8s-stack
+      targetRevision: 0.99.1
+      helm:
+        releaseName: monitoring
+        valueFiles:
+          - $values/kubernetes/infra/monitoring/values.yaml
+    - repoURL: https://github.com/AustianoSC/homelab-infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # The operator's CRDs are too large for a client-side apply (the
+      # last-applied annotation exceeds the size limit).
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
