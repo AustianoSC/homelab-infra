@@ -105,6 +105,7 @@ of it. See [ADR 0008](adr/0008-external-secrets-for-1password.md).
 | Item | Field | Used by |
 | --- | --- | --- |
 | `palworld` | `server-password`, `admin-password` | `kubernetes/apps/palworld/externalsecret.yaml` |
+| `grafana` | `username`, `password` | `kubernetes/infra/monitoring/externalsecret.yaml`: Grafana's admin login. Create it before the first sync, or the Grafana pod waits for its Secret |
 
 Create the service account in 1Password on the web (Developer, Infrastructure
 Secrets, Service Accounts), save its token as the item

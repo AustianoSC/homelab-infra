@@ -74,7 +74,7 @@ Design choices and their trade-offs are recorded in [docs/adr](docs/adr).
 - [x] Router WireGuard peers and firewall rules managed by Ansible ([phase 4](docs/plans/phase-4-router-as-code.md))
 - [x] Internal `.internal` DNS names managed by Ansible, in dnsmasq on the router ([phase 4b](docs/plans/phase-4b-router-dns.md))
 - [ ] Dependency update PRs with Renovate ([phase 5](docs/plans/phase-5-renovate.md))
-- [ ] Observability (VictoriaMetrics + Grafana), phase 6
+- [ ] Observability: metrics, logs and Grafana with VictoriaMetrics and VictoriaLogs ([phase 6](docs/plans/phase-6-observability.md))
 
 Nice to have, not scheduled: off-host backups of the Palworld volume, Reloader
 (restart pods when a Secret changes), a deploy flow for personal projects
@@ -170,6 +170,11 @@ Everything on the cluster is deployed by Argo CD from this repo: merge to `main`
 and it applies the change within a few minutes. Its UI is at
 `https://192.168.8.57` (self-signed certificate).
 
+Grafana, for metrics and logs, is at `http://grafana.internal`, from the LAN or
+an `admin` WireGuard peer. The login is the `grafana` item in the `homelab-k8s`
+vault. Explore, with the `VictoriaLogs (DS)` datasource, searches every pod's
+logs (see [ADR 0012](docs/adr/0012-victoriametrics-for-observability.md)).
+
 Nodes are reachable as `austin@192.168.8.11`, `.12` and `.13` with the SSH
 key registered in `infra/access.tf`.
 
@@ -219,7 +224,7 @@ infra/       OpenTofu: Proxmox VMs for the k3s nodes, Ansible inventory
 ansible/     Ansible: node baseline and k3s install; roles/router for the router's
              WireGuard peers, firewall rules and internal DNS
 kubernetes/  What Argo CD deploys: argocd/ (itself and the app list),
-             infra/ (MetalLB, External Secrets), apps/ (Palworld)
+             infra/ (MetalLB, External Secrets, monitoring), apps/ (Palworld)
 docs/        adr/ decision records, plans/ runbooks, bootstrap.md one-time setup
 Makefile     Entry points for all of the above
 ```
@@ -289,7 +294,7 @@ line is there.
 | Proxmox host (`homelab.internal`) | `192.168.8.150` |
 | k3s nodes (`k3s-cp-1.internal`, `k3s-worker-1.internal`, `k3s-worker-2.internal`) | `192.168.8.11` - `192.168.8.13` |
 | MetalLB `games` pool | `192.168.8.48/29`: Palworld `.48` (`palworld.internal`), the rest free for future games |
-| MetalLB `general` pool | `192.168.8.56/29`: Traefik `.56`, Argo CD `.57` (`argocd.internal`) |
+| MetalLB `general` pool | `192.168.8.56/29`: Traefik `.56` (`grafana.internal` and future web apps), Argo CD `.57` (`argocd.internal`) |
 | DHCP pool | `192.168.8.100` - `192.168.8.249` |
 
 ## Hardware
