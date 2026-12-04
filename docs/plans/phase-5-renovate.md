@@ -19,12 +19,12 @@ tracked from the day they land.
 | Tool | Renovate, not Dependabot | Dependabot doesn't read chart versions in Argo CD `Application`s, and has no way to track a version in a Makefile or an Ansible variable. Both are where most of this repo's versions are |
 | Where it runs | The hosted Mend Renovate GitHub App, installed on this repo only | Free, nothing to run or update, no token to look after. Running it in the cluster would add nothing but a failure mode: no update PRs while the cluster is down |
 | Config | `.github/renovate.json5` | JSON5 allows comments, like every other config file in this repo |
-| Schedule | Saturday before 6am, Pacific | One batch a week, ready to review when you're free to watch a deploy. Security fixes ignore the schedule |
+| Schedule | Friday before 6am, Pacific | One batch a week, ready to review heading into the weekend when you're free to watch a deploy. Security fixes ignore the schedule |
 | New releases | Wait 3 days (`minimumReleaseAge`) | A broken release is usually pulled or patched within days |
 | Major versions | Only when ticked in the Dependency Dashboard | Majors need reading release notes first; they shouldn't open PRs on their own |
 | Auto-merge | Only for files under `.github/`, `.pre-commit-config.yaml` and `scripts/requirements.txt`, minor and patch only | They change CI and local tooling, never the cluster; CI exercises the workflow and `requirements.txt` changes |
 | Everything else | Manual merge, labelled `deploys-on-merge` or `needs-make` | Merging a `kubernetes/` change deploys it within minutes. k3s, the Argo CD chart, providers and collections do nothing until a `make` target runs |
-| Not tracked | The Ubuntu cloud image, kubeconform, `python-version` in CI | Each is pinned with a checksum or by date that Renovate can't recompute. Checked by hand (see Notes) |
+| Not tracked | The Ubuntu cloud image, kubeconform | Each is pinned with a checksum or by date that Renovate can't recompute. Checked by hand (see Notes) |
 | Argo CD Image Updater | Not used | Renovate already proposes new image tags as PRs, so every deploy stays a commit in Git |
 
 ## What changes in the repo
@@ -35,7 +35,7 @@ tracked from the day they land.
 | `Makefile` | A `# renovate:` comment above `ARGOCD_CHART_VERSION` |
 | `ansible/inventory/group_vars/all.yml` | A `# renovate:` comment above `k3s_version` |
 | `ansible/requirements.yml` | Collections pinned to exact versions instead of `>=` |
-| `.github/workflows/lint.yml` | `# renovate:` comments for `tofu_version` and ansible-lint (moved into an `env` variable) |
+| `.github/workflows/lint.yml` | ansible-lint moved into an `env` variable with a `# renovate:` comment (`tofu_version` is tracked natively by `github-actions`) |
 | `.pre-commit-config.yaml` | New hook: `renovate-config-validator` |
 | `kubernetes/infra/metallb/README.md`, `values.yaml` | Duplicate chart version removed from the README, and `values.yaml` pointed at the Application instead |
 | `docs/adr/0011-renovate-for-dependency-updates.md`, `docs/adr/README.md` | New: the decisions above, indexed in `docs/adr/README.md` |
@@ -43,9 +43,10 @@ tracked from the day they land.
 
 ## Part 1: Get the repo ready
 
-- [ ] **1. Mark the versions Renovate can't find by itself.** Renovate
+- [x] **1. Mark the versions Renovate can't find by itself.** Renovate
   understands Helm charts in Argo CD Applications, container images,
-  providers, collections, Actions and pre-commit hooks without help. The
+  providers, collections, Actions (including `opentofu/setup-opentofu`'s
+  `tofu_version`) and pre-commit hooks without help. The
   versions in plain variables need a comment on the line directly above,
   which the custom manager in step 4 reads.
 
@@ -63,14 +64,10 @@ tracked from the day they land.
   k3s_version: v1.36.5+k3s1
   ```
 
-  `.github/workflows/lint.yml`: the OpenTofu version gets a comment, and
-  ansible-lint moves from the `run` line into a variable so it can have one:
-  ```yaml
-        - uses: opentofu/setup-opentofu@... # v2.0.2
-          with:
-            # renovate: datasource=github-releases depName=opentofu/opentofu
-            tofu_version: 1.13.1
-  ```
+  `.github/workflows/lint.yml`: `tofu_version` is already extracted by the
+  built-in `github-actions` manager (adding a `# renovate:` comment there would
+  track it twice), so only ansible-lint moves from the `run` line into a
+  variable:
   ```yaml
         - name: Install ansible-lint and collections
           env:
@@ -81,7 +78,7 @@ tracked from the day they land.
             ansible-galaxy collection install -r ansible/requirements.yml
   ```
 
-- [ ] **2. Pin the Ansible collections.** `>=1.6.0` installs whatever is
+- [x] **2. Pin the Ansible collections.** `>=1.6.0` installs whatever is
   newest on the day, so two runs of `make cluster` can use different code, and
   Renovate has nothing to bump. Pin each to the version installed now
   (`ansible-galaxy collection list`, which lists all collections; don't pass
@@ -94,7 +91,7 @@ tracked from the day they land.
       version: "14.0.1"
   ```
 
-- [ ] **3. Drop the second copy of the MetalLB version.** Delete the
+- [x] **3. Drop the second copy of the MetalLB version.** Delete the
   `Chart version: **0.16.1**` line from `kubernetes/infra/metallb/README.md`
   and leave the sentence that says the version is `targetRevision` in the
   Application. Update the header comment in
@@ -103,7 +100,7 @@ tracked from the day they land.
   (matching `kubernetes/infra/external-secrets/values.yaml`). Otherwise every
   MetalLB PR leaves the README out of date.
 
-- [ ] **4. Write `.github/renovate.json5`.**
+- [x] **4. Write `.github/renovate.json5`.**
   ```json5
   // Dependency updates. Run by the hosted Mend Renovate GitHub App; see
   // docs/adr/0011-renovate-for-dependency-updates.md.
@@ -115,7 +112,7 @@ tracked from the day they land.
       ":semanticCommits",
     ],
     timezone: "America/Los_Angeles",
-    schedule: ["* 0-5 * * 6"],
+    schedule: ["* 0-5 * * 5"],
     minimumReleaseAge: "3 days",
     major: { dependencyDashboardApproval: true },
 
@@ -171,7 +168,7 @@ tracked from the day they land.
       },
       {
         description: "Tags are v1.13.1; CI wants 1.13.1",
-        matchDepNames: ["opentofu/opentofu"],
+        matchPackageNames: ["opentofu/opentofu"],
         extractVersion: "^v(?<version>.+)$",
       },
       {
@@ -205,7 +202,7 @@ tracked from the day they land.
   }
   ```
 
-- [ ] **5. Check the config before it goes live.** Two checks, neither touching
+- [x] **5. Check the config before it goes live.** Two checks, neither touching
   GitHub. Use Node 24 LTS (`nvm install 24 && nvm use 24`, or
   `brew install node@24`) and pin `renovate@latest`: Renovate restricts
   `engines.node` to LTS releases, so on an odd-numbered Node such as 25 an
@@ -224,12 +221,12 @@ tracked from the day they land.
   In the log, search for `packageFiles with updates`. It should list:
   MetalLB and External Secrets (`argocd`, with the `homelab-infra.git` `main`
   sources disabled), the Palworld image (`kubernetes`), `argo-cd` and
-  `k3s-io/k3s` and `opentofu/opentofu` and `ansible-lint` (`regex`),
-  `bpg/proxmox` and `hashicorp/local` (`terraform`), the two collections
-  (`ansible-galaxy`), the Actions (`github-actions`), the hooks (`pre-commit`)
-  and `pyyaml` (`pip_requirements`). If one is missing, its comment or file
-  pattern is wrong. If `k3s-io/k3s` shows `invalid-version`, the `versioning`
-  regex is wrong.
+  `k3s-io/k3s` and `ansible-lint` (`regex`), `bpg/proxmox` and `hashicorp/local`
+  (`terraform`), the two collections (`ansible-galaxy`), the Actions and
+  `opentofu` and `python` (`github-actions`), the hooks (`pre-commit`) and
+  `pyyaml` (`pip_requirements`). If one is missing, its comment or file pattern
+  is wrong. If `k3s-io/k3s` shows `invalid-version`, the `versioning` regex is
+  wrong.
 
   Then add the validator to `.pre-commit-config.yaml` so a broken config
   can't be committed. Pin `rev` to the latest tag from
@@ -247,11 +244,11 @@ tracked from the day they land.
   Run `pre-commit run renovate-config-validator --all-files` to verify the hook
   installs and passes (`pre-commit` provisions its own LTS Node via `nodeenv`).
 
-- [ ] **6. Docs.** Write `docs/adr/0011-renovate-for-dependency-updates.md`
+- [x] **6. Docs.** Write `docs/adr/0011-renovate-for-dependency-updates.md`
   (the decisions table above, matching the format of the existing ADRs) and add
   `0011` to the table in `docs/adr/README.md`. In `README.md`, mention
   `renovate-config-validator` in the pre-commit hooks list and add a short
-  "Dependency updates" section: Renovate opens PRs on Saturdays, the Dependency
+  "Dependency updates" section: Renovate opens PRs on Fridays, the Dependency
   Dashboard issue lists everything, and what the two labels mean (leave the
   Status checkbox for phase 5 unchecked until Part 3 is complete). In
   `docs/bootstrap.md`, add installing the app and the branch ruleset as
@@ -288,7 +285,7 @@ tracked from the day they land.
   | Runs | [developer.mend.io](https://developer.mend.io), sign in with GitHub | A job per run, with logs. The first place to look when something is missing |
   | Labels | Issues, Labels | `deploys-on-merge` and `needs-make` appear with the first PRs that use them |
 
-  PRs only open in the Saturday window. To get the first round sooner, tick
+  PRs only open in the Friday window. To get the first round sooner, tick
   the boxes in the dashboard; ticked items ignore the schedule.
 
   Leave Dependabot **alerts** on (Settings, Advanced Security): Renovate reads
@@ -332,9 +329,9 @@ tracked from the day they land.
 ## Notes
 
 - **Checked by hand,** every few months: the Ubuntu cloud image in
-  `infra/image.tf` (dated URL plus checksum), kubeconform in `lint.yml`
-  (version plus sha256 of the tarball) and `python-version` in CI. A new
-  cloud image only matters for VMs created after the change.
+  `infra/image.tf` (dated URL plus checksum) and kubeconform in `lint.yml`
+  (version plus sha256 of the tarball). A new cloud image only matters for VMs
+  created after the change.
 - **Argo CD doesn't manage itself.** Its chart is installed by `make argocd`,
   which is why its PR is `needs-make`. Moving Argo CD into its own Application
   would make it `deploys-on-merge` like the other charts; a separate change

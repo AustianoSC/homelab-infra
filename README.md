@@ -106,6 +106,7 @@ From then on, every `git commit` first runs:
 
 - **gitleaks**, which blocks a commit that contains a secret;
 - whitespace, final-newline, YAML-syntax, merge-conflict and large-file checks;
+- `renovate-config-validator` (`--strict`) when `.github/renovate.json5` changes;
 - `tofu fmt` on `.tf` files;
 - when anything under `kubernetes/` changes, a render-and-validate of every
   manifest Argo CD would deploy (`helm template` and `kubeconform`). It needs
@@ -171,6 +172,24 @@ and it applies the change within a few minutes. Its UI is at
 
 Nodes are reachable as `austin@192.168.8.11`, `.12` and `.13` with the SSH
 key registered in `infra/access.tf`.
+
+## Dependency updates
+
+The hosted Mend Renovate GitHub App watches pinned versions across the repo
+(configured in [`.github/renovate.json5`](.github/renovate.json5); see
+[ADR 0011](docs/adr/0011-renovate-for-dependency-updates.md)). Updates arrive in
+a weekly batch on Friday mornings Pacific after a 3-day release cooldown,
+while security alerts open immediately. Major updates wait in the repository's
+`Dependency Dashboard` issue until ticked.
+
+- **CI and local tooling** (`.github/**`, `.pre-commit-config.yaml`,
+  `scripts/requirements.txt`): minor, patch and digest updates are grouped and
+  auto-merge once CI passes.
+- **`deploys-on-merge`**: changes under `kubernetes/` (Helm charts, app
+  images). Merging lets Argo CD apply them to the cluster within minutes.
+- **`needs-make`**: k3s, the Argo CD chart, OpenTofu providers and Ansible
+  collections. Merging changes nothing on the cluster until the `make` target
+  named in the PR runs.
 
 ## Destroy
 

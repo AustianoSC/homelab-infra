@@ -138,3 +138,19 @@ so the bucket never holds readable state. See
 Make the repo public (Argo CD pulls it without credentials), then run
 `make up`. The GitOps and Palworld steps are in
 [the phase 2 plan](plans/phase-2-gitops-palworld.md).
+
+## Dependency updates (GitHub)
+
+To enable automated dependency PRs and safe auto-merge for CI/tooling updates
+(see [ADR 0011](adr/0011-renovate-for-dependency-updates.md)):
+
+1. In GitHub Settings, General, tick **Allow auto-merge**.
+2. In Settings, Rules, Rulesets, create a branch ruleset for `main` with
+   **Require status checks to pass** listing the four lint jobs
+   (`OpenTofu fmt, validate, tflint`, `ansible-lint`,
+   `Kubernetes manifests (helm template, kubeconform)`, `gitleaks`), and add
+   the **Repository admin** role to the bypass list so direct pushes still work.
+3. Install the [Renovate GitHub App](https://github.com/apps/renovate) on this
+   repository only (`homelab-infra`). Keep GitHub Dependabot **alerts** enabled
+   under Settings, Advanced Security (without adding a `dependabot.yml`) so
+   Renovate opens security PRs right away.
