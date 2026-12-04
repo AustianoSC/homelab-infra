@@ -27,6 +27,12 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
 
+  - repo: https://github.com/renovatebot/pre-commit-hooks
+    rev: 45.9.1
+    hooks:
+      - id: renovate-config-validator
+        args: [--strict, --no-global]
+
   # Uses the OpenTofu already installed for this repo. Rewrites files in place;
   # the commit then fails once so you can review and re-stage the change.
   - repo: local

@@ -61,8 +61,11 @@ jobs:
           python-version: "3.12"
 
       - name: Install ansible-lint and collections
+        env:
+          # renovate: datasource=pypi depName=ansible-lint
+          ANSIBLE_LINT_VERSION: 26.10.0
         run: |
-          pip install ansible-lint==26.10.0
+          pip install "ansible-lint==${ANSIBLE_LINT_VERSION}"
           ansible-galaxy collection install -r ansible/requirements.yml
 
       - name: Lint

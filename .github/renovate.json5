@@ -1,0 +1,98 @@
+// Dependency updates. Run by the hosted Mend Renovate GitHub App; see
+// docs/adr/0011-renovate-for-dependency-updates.md.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommits",
+  ],
+  timezone: "America/Los_Angeles",
+  schedule: ["* 0-5 * * 5"],
+  minimumReleaseAge: "3 days",
+  major: { dependencyDashboardApproval: true },
+
+  "pre-commit": { enabled: true },
+  argocd: { managerFilePatterns: ["/^kubernetes/argocd/applications/.+\\.yaml$/"] },
+  kubernetes: { managerFilePatterns: ["/^kubernetes/apps/.+\\.yaml$/"] },
+
+  customManagers: [
+    {
+      customType: "regex",
+      description: "Versions with a `# renovate:` comment on the line above",
+      managerFilePatterns: [
+        "/^Makefile$/",
+        "/^ansible/inventory/group_vars/all\\.yml$/",
+        "/^\\.github/workflows/.+\\.ya?ml$/",
+      ],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?\\s*\\n\\s*[^:=\\s]+\\s*[:=]+\\s*['\"]?(?<currentValue>[^'\"\\s]+)['\"]?",
+      ],
+    },
+  ],
+
+  packageRules: [
+    {
+      description: "Application manifests pointing at this repo's main branch aren't versioned tags",
+      matchManagers: ["argocd"],
+      matchDatasources: ["git-tags"],
+      enabled: false,
+    },
+    {
+      description: "required_version is checked by OpenTofu, not a Terraform release to track",
+      matchManagers: ["terraform"],
+      matchDepTypes: ["required_version"],
+      enabled: false,
+    },
+    {
+      description: "Rewrite `~> 0.116` to the new minor, so the lock file moves with it",
+      matchManagers: ["terraform"],
+      matchDepTypes: ["required_provider"],
+      rangeStrategy: "bump",
+      addLabels: ["needs-make"],
+      prBodyNotes: ["After merging, run `make plan`: it should show no changes to the VMs."],
+    },
+    {
+      description: "k3s tags look like v1.36.5+k3s1; one PR per minor, never a jump",
+      matchDepNames: ["k3s-io/k3s"],
+      versioning: "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$",
+      separateMultipleMinor: true,
+      addLabels: ["needs-make"],
+      prBodyNotes: [
+        "Merging changes nothing on the cluster. Take an etcd snapshot (`sudo k3s etcd-snapshot save` on k3s-cp-1), then run `make cluster`: it upgrades the server, then the agents. Upgrade one minor version at a time.",
+      ],
+    },
+    {
+      description: "Tags are v1.13.1; CI wants 1.13.1",
+      matchPackageNames: ["opentofu/opentofu"],
+      extractVersion: "^v(?<version>.+)$",
+    },
+    {
+      matchDepNames: ["argo-cd"],
+      addLabels: ["needs-make"],
+      prBodyNotes: ["Merging changes nothing on the cluster. Run `make argocd` afterwards."],
+    },
+    {
+      matchManagers: ["ansible-galaxy"],
+      addLabels: ["needs-make"],
+      prBodyNotes: ["Used from the next `make cluster`."],
+    },
+    {
+      description: "Argo CD applies anything under kubernetes/ within minutes of reaching main",
+      matchFileNames: ["kubernetes/**"],
+      addLabels: ["deploys-on-merge"],
+      prBodyNotes: ["Argo CD applies this within minutes of the merge. Check `kubectl -n argocd get applications` afterwards."],
+    },
+    {
+      matchDepNames: ["thijsvanloef/palworld-server-docker"],
+      prBodyNotes: ["Restarts the Palworld pod and disconnects players. Merge when nobody is online."],
+    },
+    {
+      description: "CI and local tooling only: nothing on the cluster changes",
+      matchFileNames: [".github/**", ".pre-commit-config.yaml", "scripts/requirements.txt"],
+      matchUpdateTypes: ["minor", "patch", "digest", "pinDigest"],
+      groupName: "CI and tooling",
+      automerge: true,
+    },
+  ],
+}
