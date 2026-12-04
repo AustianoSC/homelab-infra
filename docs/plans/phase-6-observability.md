@@ -66,310 +66,54 @@ design choices will be recorded in
   Nothing serves that host yet, so `curl -i http://grafana.internal` should
   return a `404` from Traefik (proving DNS -> MetalLB -> Traefik works before
   Grafana even exists).
+  *Status:* the record is in `router.yml`. `make router-check` and
+  `make router` have to run from the LAN, so they are still to do.
 
 ## Part 2: Manifests and offline validation
 
-- [ ] **3. Write `kubernetes/infra/monitoring/externalsecret.yaml`.**
-  ```yaml
-  apiVersion: external-secrets.io/v1
-  kind: ExternalSecret
-  metadata:
-    name: grafana-admin
-    namespace: monitoring
-  spec:
-    refreshInterval: 1h
-    secretStoreRef:
-      kind: ClusterSecretStore
-      name: onepassword
-    target:
-      name: grafana-admin
-      creationPolicy: Owner
-    data:
-      - secretKey: admin-user
-        remoteRef:
-          key: grafana/username
-      - secretKey: admin-password
-        remoteRef:
-          key: grafana/password
-  ```
+- [x] **3. Write `kubernetes/infra/monitoring/externalsecret.yaml`.** Builds
+  the `grafana-admin` Secret (keys `admin-user` and `admin-password`) from the
+  `grafana` item's `username` and `password` fields, as `palworld` does.
 
-- [ ] **4. Write `kubernetes/infra/monitoring/values.yaml`.** Pin everything
-  except the `node-exporter` and `vlagent` DaemonSets to `k3s-worker-2`, enable
-  `vlsingle` + `vlagent` + the Grafana VictoriaLogs plugin, disable Alertmanager
-  and the embedded k3s components that aren't exposed as pods, and configure
-  Grafana's existing secret and Traefik Ingress.
-  ```yaml
-  # Helm values for victoria-metrics-k8s-stack (version pinned in
-  # kubernetes/argocd/applications/monitoring.yaml).
-  #
-  # Pinned to k3s-worker-2 (8GB RAM, 50GB data disk) so metrics and logs never
-  # contend with Palworld on k3s-worker-1 (16GB, 14Gi limit). Only the
-  # node-exporter and vlagent DaemonSets run on all three nodes (including
-  # k3s-cp-1).
+- [x] **4. Write `kubernetes/infra/monitoring/values.yaml`.** The file is the
+  single copy of the settings (see the Decisions table for why). In short:
+  everything but the `node-exporter` and `vlagent` DaemonSets has a
+  `nodeSelector` for `k3s-worker-2`; `vmsingle` keeps 30 days on `15Gi` and
+  `vlsingle` 14 days on `10Gi`; `vlagent` is on with a toleration for the
+  control-plane taint; Grafana is stateless, reads its login from
+  `grafana-admin`, loads the `victoriametrics-logs-datasource` plugin and has
+  an Ingress for `grafana.internal`; Alertmanager and the four k3s
+  control-plane scrape targets are off; `vmalert` stays on with
+  `notifier.blackhole`; and `argocdReleaseOverride: monitoring` makes the
+  chart's scrape selectors match the release name Argo CD gives it.
+  Checked by rendering chart 0.99.1 with these values (`helm template`): a
+  `VMSingle`, `VMAgent`, `VMAlert`, `VLSingle` and `VLAgent`, a Grafana
+  Deployment on `k3s-worker-2` with the `grafana-admin` Secret and the plugin,
+  the Ingress, and a datasource ConfigMap with `VictoriaMetrics` and
+  `VictoriaLogs (DS)`. The `VictoriaMetrics (DS)` datasource is left out by the
+  chart because its plugin isn't installed, which is intended.
 
-  # Must match the Argo CD Application name / releaseName so VMServiceScrapes
-  # select the right Services.
-  argocdReleaseOverride: monitoring
+- [x] **5. Add the two Argo CD Applications.** `monitoring.yaml` (the chart,
+  `targetRevision: 0.99.1`, release name `monitoring`, `ServerSideApply` for
+  the operator's large CRDs) and `monitoring-config.yaml` (only
+  `externalsecret.yaml` from `kubernetes/infra/monitoring`, with
+  `SkipDryRunOnMissingResource` because the `ExternalSecret` CRD may not exist
+  on the first sync), the same chart-plus-config split as `metallb` and
+  `external-secrets`. `0.99.1` was the newest chart on 2026-12-03; Renovate
+  keeps it current from here.
 
-  victoria-metrics-operator:
-    nodeSelector:
-      kubernetes.io/hostname: k3s-worker-2
-    resources:
-      requests:
-        cpu: 20m
-        memory: 64Mi
-      limits:
-        memory: 256Mi
-
-  syncJob:
-    nodeSelector:
-      kubernetes.io/hostname: k3s-worker-2
-
-  vmsingle:
-    enabled: true
-    spec:
-      retentionPeriod: "30d"
-      replicaCount: 1
-      nodeSelector:
-        kubernetes.io/hostname: k3s-worker-2
-      resources:
-        requests:
-          cpu: 50m
-          memory: 256Mi
-        limits:
-          memory: 1Gi
-      storage:
-        accessModes:
-          - ReadWriteOnce
-        resources:
-          requests:
-            storage: 15Gi
-
-  vmagent:
-    enabled: true
-    spec:
-      scrapeInterval: 30s
-      nodeSelector:
-        kubernetes.io/hostname: k3s-worker-2
-      resources:
-        requests:
-          cpu: 50m
-          memory: 128Mi
-        limits:
-          memory: 512Mi
-
-  # Kept on to evaluate recording rules used by the bundled Kubernetes
-  # dashboards; Alertmanager is disabled until alerting is wanted.
-  vmalert:
-    enabled: true
-    spec:
-      nodeSelector:
-        kubernetes.io/hostname: k3s-worker-2
-      extraArgs:
-        notifier.blackhole: "true"
-      resources:
-        requests:
-          cpu: 20m
-          memory: 64Mi
-        limits:
-          memory: 256Mi
-
-  alertmanager:
-    enabled: false
-
-  # Pod log storage (VictoriaLogs single-node) on k3s-worker-2.
-  vlsingle:
-    enabled: true
-    spec:
-      retentionPeriod: "14d"
-      replicaCount: 1
-      nodeSelector:
-        kubernetes.io/hostname: k3s-worker-2
-      resources:
-        requests:
-          cpu: 20m
-          memory: 128Mi
-        limits:
-          memory: 512Mi
-      storage:
-        accessModes:
-          - ReadWriteOnce
-        resources:
-          requests:
-            storage: 10Gi
-
-  # DaemonSet log collector (tails /var/log/pods on every node, including
-  # k3s-cp-1) and ships logs to vlsingle.
-  vlagent:
-    enabled: true
-    spec:
-      k8sCollector:
-        enabled: true
-      tolerations:
-        - operator: Exists
-          effect: NoSchedule
-      resources:
-        requests:
-          cpu: 10m
-          memory: 32Mi
-        limits:
-          memory: 128Mi
-
-  grafana:
-    enabled: true
-    nodeSelector:
-      kubernetes.io/hostname: k3s-worker-2
-    # Stateless: datasources and dashboards come from ConfigMaps via the
-    # sidecar, avoiding ReadWriteOnce lock contention on upgrades.
-    persistence:
-      enabled: false
-    # Enables the bundled VictoriaLogs (DS) datasource automatically in
-    # Grafana Explore (Grafana downloads the plugin on startup).
-    plugins:
-      - victoriametrics-logs-datasource
-    admin:
-      existingSecret: grafana-admin
-      userKey: admin-user
-      passwordKey: admin-password
-    ingress:
-      enabled: true
-      ingressClassName: traefik
-      hosts:
-        - grafana.internal
-    resources:
-      requests:
-        cpu: 50m
-        memory: 128Mi
-      limits:
-        memory: 512Mi
-
-  kube-state-metrics:
-    enabled: true
-    nodeSelector:
-      kubernetes.io/hostname: k3s-worker-2
-    resources:
-      requests:
-        cpu: 10m
-        memory: 64Mi
-
-  # Runs as a DaemonSet on all three nodes (tolerates the control-plane taint).
-  prometheus-node-exporter:
-    enabled: true
-    resources:
-      requests:
-        cpu: 10m
-        memory: 32Mi
-
-  # k3s embeds etcd, controller-manager, scheduler and kube-proxy on 127.0.0.1
-  # rather than running them as pods. Disable these so vmagent doesn't report
-  # dead targets; re-enable if k3s metrics flags are turned on later.
-  kubeEtcd:
-    enabled: false
-  kubeControllerManager:
-    enabled: false
-  kubeScheduler:
-    enabled: false
-  kubeProxy:
-    enabled: false
-
-  defaultRules:
-    groups:
-      etcd:
-        enabled: false
-  ```
-
-- [ ] **5. Add the two Argo CD Applications.** Same chart + config split as
-  `metallb` / `metallb-pools` and `external-secrets` / `external-secrets-config`.
-  Check the current latest version of `victoria-metrics-k8s-stack` before
-  pinning (`0.99.1` was current on 2026-12-03).
-
-  `kubernetes/argocd/applications/monitoring.yaml`:
-  ```yaml
-  # VictoriaMetrics + VictoriaLogs + Grafana observability stack: the upstream
-  # chart, with this repo's values.yaml. The Grafana ExternalSecret and any
-  # custom scrape configs live in monitoring-config.yaml.
-  apiVersion: argoproj.io/v1alpha1
-  kind: Application
-  metadata:
-    name: monitoring
-    namespace: argocd
-  spec:
-    project: default
-    sources:
-      - repoURL: https://victoriametrics.github.io/helm-charts/
-        chart: victoria-metrics-k8s-stack
-        targetRevision: 0.99.1
-        helm:
-          releaseName: monitoring
-          valueFiles:
-            - $values/kubernetes/infra/monitoring/values.yaml
-      - repoURL: https://github.com/AustianoSC/homelab-infra.git
-        targetRevision: main
-        ref: values
-    destination:
-      server: https://kubernetes.default.svc
-      namespace: monitoring
-    syncPolicy:
-      automated:
-        prune: true
-        selfHeal: true
-      syncOptions:
-        - CreateNamespace=true
-        # Operator CRDs exceed the client-side last-applied annotation limit.
-        - ServerSideApply=true
-      retry:
-        limit: 10
-        backoff:
-          duration: 10s
-          factor: 2
-          maxDuration: 3m
-  ```
-
-  `kubernetes/argocd/applications/monitoring-config.yaml`:
-  ```yaml
-  # Plain manifests for the monitoring namespace (Grafana's ExternalSecret, and
-  # later custom VMServiceScrapes or dashboards). Only listed files are synced:
-  # values.yaml isn't a Kubernetes manifest.
-  apiVersion: argoproj.io/v1alpha1
-  kind: Application
-  metadata:
-    name: monitoring-config
-    namespace: argocd
-  spec:
-    project: default
-    source:
-      repoURL: https://github.com/AustianoSC/homelab-infra.git
-      targetRevision: main
-      path: kubernetes/infra/monitoring
-      directory:
-        include: "{externalsecret.yaml}"
-    destination:
-      server: https://kubernetes.default.svc
-      namespace: monitoring
-    syncPolicy:
-      automated:
-        prune: true
-        selfHeal: true
-      syncOptions:
-        - CreateNamespace=true
-        - SkipDryRunOnMissingResource=true
-      retry:
-        limit: 10
-        backoff:
-          duration: 10s
-          factor: 2
-          maxDuration: 3m
-  ```
-
-- [ ] **6. Validate offline before pushing.** Run `make lint` (which runs
-  `make validate` -> `helm template` + `kubeconform`). Fix any schema or values
-  issues locally before committing. Note that `validate_k8s.py` picks up the
+- [x] **6. Validate offline before pushing.** `make validate` (`helm template`
+  and `kubeconform`) passes: four charts render and 149 resources are valid,
+  none invalid; the 63 skipped are VictoriaMetrics custom resources the schema
+  catalog has no schema for. `pre-commit run --all-files` and `ansible-lint`
+  pass. Run `make lint` before pushing too. Note that `validate_k8s.py` picks up the
   new Applications automatically — no changes to `scripts/validate_k8s.py` or
   `.github/renovate.json5` are needed.
 
 ## Part 3: Deploy and verify
 
-- [ ] **7. Commit, push and watch Argo CD sync.** Give the operator,
+- [ ] **7. Commit, push and watch Argo CD sync.** Do steps 1 and 2 first: with
+  no `grafana` item the ExternalSecret fails and Grafana never starts. Give the operator,
   `syncJob` and Grafana (plugin download on first start) 2–3 minutes to settle.
 
   | Check | Command | Expected |
@@ -399,16 +143,12 @@ design choices will be recorded in
     `kubernetes.pod_namespace:palworld` and confirm live pod logs from
     `palworld`, `argocd`, `monitoring` and `kube-system` appear.
 
-- [ ] **9. Docs.**
-  - Write `docs/adr/0012-victoriametrics-for-observability.md` recording the
-    decisions above (VictoriaMetrics + VictoriaLogs vs. Prometheus + Loki,
-    `victoria-metrics-k8s-stack` vs. standalone charts, pinning to
-    `k3s-worker-2`, Traefik Ingress, and why alerting/Proxmox stay deferred)
-    and add `0012` to `docs/adr/README.md`.
-  - Update `docs/bootstrap.md` (add `grafana` to the `homelab-k8s` table).
-  - Update `README.md`: tick phase 6 in Status, add `grafana.internal` to the
-    networking table (pointing to Traefik `.56`), and mention
-    `kubernetes/infra/monitoring` in Repository layout.
+- [ ] **9. Docs.** Written: `docs/adr/0012-victoriametrics-for-observability.md`
+  (indexed in `docs/adr/README.md`), the `grafana` row in the `homelab-k8s`
+  table in `docs/bootstrap.md`, and in `README.md` the phase 6 status line,
+  the Grafana paragraph under "Use it", `monitoring` in the repository layout
+  and Traefik's row in the address table. Still to do once step 8 passes: tick
+  the phase 6 checkbox in `README.md`, and tick the boxes in this plan.
 
 ## Rolling back
 
