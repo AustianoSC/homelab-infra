@@ -17,3 +17,4 @@ they are never rewritten to hide a change of mind.
 | [0009](0009-router-config-as-code.md) | Router WireGuard peers and firewall rules as code, with Ansible and `uci` | Accepted |
 | [0010](0010-dns-names-in-dnsmasq.md) | Internal DNS names in dnsmasq, with AdGuard forwarding to it | Accepted |
 | [0011](0011-renovate-for-dependency-updates.md) | Dependency updates with the hosted Renovate GitHub App | Accepted |
+| [0012](0012-victoriametrics-for-observability.md) | VictoriaMetrics, VictoriaLogs and Grafana for observability | Accepted |
