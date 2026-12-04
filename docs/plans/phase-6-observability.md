@@ -13,7 +13,7 @@ This phase builds on phase 3 (External Secrets for Grafana's login), phase 4b
 (`grafana.internal` in dnsmasq) and phase 5 (Renovate picks up the new chart
 from day one). Alerting (Alertmanager + webhooks) and Proxmox host metrics are
 deferred until wanted, so this phase stays lean and 100% inside Kubernetes. The
-design choices will be recorded in
+design choices are recorded in
 [ADR 0012](../adr/0012-victoriametrics-for-observability.md).
 
 ## Decisions
@@ -46,13 +46,13 @@ design choices will be recorded in
 
 ## Part 1: Secret and DNS
 
-- [ ] **1. Create the Grafana login item in 1Password.** In the `homelab-k8s`
+- [x] **1. Create the Grafana login item in 1Password.** In the `homelab-k8s`
   vault (the vault External Secrets reads), create a Login item named `grafana`
   with fields `username` (e.g. `admin`) and `password` (generated). Check that
   the field labels are unique (`username`, `password`) — the 1Password SDK
   provider rejects duplicate labels in an item.
 
-- [ ] **2. Add `grafana.internal` to router DNS.** In
+- [x] **2. Add** `grafana.internal` **to router DNS.** In
   `ansible/inventory/group_vars/router.yml`, under `dns_records`, point
   `grafana.internal` at Traefik's MetalLB address (`192.168.8.56`):
   ```yaml
@@ -66,16 +66,14 @@ design choices will be recorded in
   Nothing serves that host yet, so `curl -i http://grafana.internal` should
   return a `404` from Traefik (proving DNS -> MetalLB -> Traefik works before
   Grafana even exists).
-  *Status:* the record is in `router.yml`. `make router-check` and
-  `make router` have to run from the LAN, so they are still to do.
 
 ## Part 2: Manifests and offline validation
 
-- [x] **3. Write `kubernetes/infra/monitoring/externalsecret.yaml`.** Builds
+- [x] **3. Write** `kubernetes/infra/monitoring/externalsecret.yaml`**.** Builds
   the `grafana-admin` Secret (keys `admin-user` and `admin-password`) from the
   `grafana` item's `username` and `password` fields, as `palworld` does.
 
-- [x] **4. Write `kubernetes/infra/monitoring/values.yaml`.** The file is the
+- [x] **4. Write** `kubernetes/infra/monitoring/values.yaml`**.** The file is the
   single copy of the settings (see the Decisions table for why). In short:
   everything but the `node-exporter` and `vlagent` DaemonSets has a
   `nodeSelector` for `k3s-worker-2`; `vmsingle` keeps 30 days on `15Gi` and
@@ -112,10 +110,9 @@ design choices will be recorded in
 
 ## Part 3: Deploy and verify
 
-- [ ] **7. Commit, push and watch Argo CD sync.** Do steps 1 and 2 first: with
+- [x] **7. Commit, push and watch Argo CD sync.** Do steps 1 and 2 first: with
   no `grafana` item the ExternalSecret fails and Grafana never starts. Give the operator,
   `syncJob` and Grafana (plugin download on first start) 2–3 minutes to settle.
-
   | Check | Command | Expected |
   | --- | --- | --- |
   | Applications | `kubectl -n argocd get applications` | `monitoring` and `monitoring-config` Synced and Healthy |
@@ -124,31 +121,29 @@ design choices will be recorded in
   | Storage | `kubectl -n monitoring get pvc` | `vmsingle` (`15Gi`) and `vlsingle` (`10Gi`) both `Bound` on `local-path` |
   | Ingress | `kubectl -n monitoring get ingress` | `grafana.internal` pointing at Traefik (`192.168.8.56`) |
   | Memory footprint | `kubectl top nodes` and `kubectl -n monitoring top pods` | `k3s-worker-2` comfortably within 8GB; `k3s-worker-1` untouched aside from `node-exporter` + `vlagent` (~50 MiB total) |
-
   If Argo CD shows an out-of-sync diff on the operator's validating webhook CA
   bundle (similar to MetalLB in `metallb.yaml`), add an `ignoreDifferences`
   entry for it in `monitoring.yaml` with `RespectIgnoreDifferences=true`.
 
-- [ ] **8. Verify Grafana metrics and logs.** Open `http://grafana.internal` in
+- [x] **8. Verify Grafana metrics and logs.** Open `http://grafana.internal` in
   a browser (from the LAN or an `admin` WireGuard peer — `players` peers remain
   blocked by the router firewall) and log in with the `grafana` credentials
   from 1Password:
   - **Node Exporter / Nodes:** All three nodes (`k3s-cp-1`, `k3s-worker-1`,
-    `k3s-worker-2`) appear with live CPU, memory and disk graphs.
+  `k3s-worker-2`) appear with live CPU, memory and disk graphs.
   - **Kubernetes / Compute Resources / Namespace (Pods):** Check `palworld`
-    (memory usage vs. its 14Gi limit) and `monitoring` (total stack RAM).
+  (memory usage vs. its 14Gi limit) and `monitoring` (total stack RAM).
   - **VictoriaMetrics - single-node** and **vmagent:** Confirm active scrape
-    targets are `UP` and there are zero failed targets.
-  - **Explore -> `VictoriaLogs (DS)`:** Run a LogsQL query such as `*` or
-    `kubernetes.pod_namespace:palworld` and confirm live pod logs from
-    `palworld`, `argocd`, `monitoring` and `kube-system` appear.
+  targets are `UP` and there are zero failed targets.
+  - **Explore ->** `VictoriaLogs (DS)`**:** Run a LogsQL query such as `*` or
+  `kubernetes.pod_namespace:palworld` and confirm live pod logs from
+  `palworld`, `argocd`, `monitoring` and `kube-system` appear.
 
-- [ ] **9. Docs.** Written: `docs/adr/0012-victoriametrics-for-observability.md`
+- [x] **9. Docs.** Done: `docs/adr/0012-victoriametrics-for-observability.md`
   (indexed in `docs/adr/README.md`), the `grafana` row in the `homelab-k8s`
-  table in `docs/bootstrap.md`, and in `README.md` the phase 6 status line,
-  the Grafana paragraph under "Use it", `monitoring` in the repository layout
-  and Traefik's row in the address table. Still to do once step 8 passes: tick
-  the phase 6 checkbox in `README.md`, and tick the boxes in this plan.
+  table in `docs/bootstrap.md`, and in `README.md` the phase 6 status line
+  (ticked), the Grafana paragraph under "Use it", `monitoring` in the
+  repository layout and Traefik's row in the address table.
 
 ## Rolling back
 
@@ -162,35 +157,37 @@ in the cluster depends on the monitoring stack.
 ## Notes
 
 - **Renovate tracks the chart automatically.** `.github/renovate.json5` already
-  watches `kubernetes/argocd/applications/*.yaml` with the `argocd` manager, so
-  `victoria-metrics-k8s-stack` updates arrive as `deploys-on-merge` PRs in the
-  Friday batch with no Renovate config changes.
+watches `kubernetes/argocd/applications/*.yaml` with the `argocd` manager, so
+`victoria-metrics-k8s-stack` updates arrive as `deploys-on-merge` PRs in the
+Friday batch with no Renovate config changes.
 - **Scraping future portfolio apps, LLMs and Hermes agent:** Any workload that
-  exposes a `/metrics` endpoint (FastAPI, Go, Ollama/vLLM, Traefik, Argo CD,
-  ESO) is picked up automatically by dropping a small `VMServiceScrape` (or
-  Prometheus `ServiceMonitor`, which `victoria-metrics-operator` converts
-  automatically) next to the app's manifests. Their stdout/stderr logs are
-  collected automatically by `vlagent` with no per-app config.
+exposes a `/metrics` endpoint (FastAPI, Go, Ollama/vLLM, Traefik, Argo CD,
+ESO) is picked up automatically by dropping a small `VMServiceScrape` (or
+Prometheus `ServiceMonitor`, which `victoria-metrics-operator` converts
+automatically) next to the app's manifests. Their stdout/stderr logs are
+collected automatically by `vlagent` with no per-app config.
 - **Exposing k3s control-plane metrics later:** To scrape embedded etcd,
-  controller-manager or scheduler on `k3s-cp-1`, add `etcd-expose-metrics: true`
-  and the bind-address flags in `ansible/roles/k3s_server/templates/config.yaml.j2`,
-  run `make cluster`, and flip `kubeEtcd` / `kubeControllerManager` /
-  `kubeScheduler` back on with `endpoints: ["192.168.8.11"]`.
+controller-manager or scheduler on `k3s-cp-1`, add `etcd-expose-metrics: true`
+and the bind-address flags in `ansible/roles/k3s_server/templates/config.yaml.j2`,
+run `make cluster`, and flip `kubeEtcd` / `kubeControllerManager` /
+`kubeScheduler` back on with `endpoints: ["192.168.8.11"]`.
 - **Proxmox host / GPU metrics later:** When you pass through the GTX 1080 or
-  want the 2TB backup HDD in Grafana, Proxmox has a built-in Metric Server
-  (Datacenter -> Metric Server -> InfluxDB) that can push straight to
-  `VMSingle`'s `/write` endpoint, or you can run `nvidia/dcgm-exporter` on the
-  GPU workload.
+want the 2TB backup HDD in Grafana, Proxmox has a built-in Metric Server
+(Datacenter -> Metric Server -> InfluxDB) that can push straight to
+`VMSingle`'s `/write` endpoint, or you can run `nvidia/dcgm-exporter` on the
+GPU workload.
 - **Friends can't reach Grafana:** `grafana.internal` resolves to `192.168.8.56`
-  (the `general` pool), while the `players` and `tunnel` WireGuard groups are
-  restricted to `192.168.8.48/29` (`games`). Only LAN devices and `admin`
-  WireGuard peers can reach it.
+(the `general` pool), while the `players` and `tunnel` WireGuard groups are
+restricted to `192.168.8.48/29` (`games`). Only LAN devices and `admin`
+WireGuard peers can reach it.
 
 ## After phase 6
 
 1. **Optional: Alerting.** Turn `alertmanager.enabled: true`, remove
+
    `notifier.blackhole`, and wire a webhook (Discord, ntfy or Pushover) from
-   1Password via External Secrets for disk pressure, OOMKills, Argo CD sync
-   failures and 1Password token expiry.
+    1Password via External Secrets for disk pressure, OOMKills, Argo CD sync
+    failures and 1Password token expiry.
 2. **Nice to have:** `k8s_gateway` once several apps sit behind Traefik,
+
    off-host backups of the Palworld volume, and Reloader.

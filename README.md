@@ -20,7 +20,7 @@ flowchart TB
     subgraph pve["Proxmox host 192.168.8.150: i9-12900K, 32GB"]
       cp["k3s-cp-1 192.168.8.11<br/>control plane, 3GB"]
       w1["k3s-worker-1 192.168.8.12<br/>16GB, 100GB data disk<br/>Palworld, at 192.168.8.48"]
-      w2["k3s-worker-2 192.168.8.13<br/>8GB, 50GB data disk"]
+      w2["k3s-worker-2 192.168.8.13<br/>8GB, 50GB data disk<br/>VictoriaMetrics, VictoriaLogs, Grafana"]
     end
 
     metallb --> w1
@@ -56,7 +56,7 @@ flowchart LR
   ans -->|"SSH"| nodes
   helm -->|"installs once"| argo
   argo -->|"pulls manifests"| gh
-  argo -->|"deploys MetalLB, Palworld"| nodes
+  argo -->|"deploys MetalLB, monitoring, Palworld"| nodes
 ```
 
 Design choices and their trade-offs are recorded in [docs/adr](docs/adr).
@@ -74,7 +74,7 @@ Design choices and their trade-offs are recorded in [docs/adr](docs/adr).
 - [x] Router WireGuard peers and firewall rules managed by Ansible ([phase 4](docs/plans/phase-4-router-as-code.md))
 - [x] Internal `.internal` DNS names managed by Ansible, in dnsmasq on the router ([phase 4b](docs/plans/phase-4b-router-dns.md))
 - [ ] Dependency update PRs with Renovate ([phase 5](docs/plans/phase-5-renovate.md))
-- [ ] Observability: metrics, logs and Grafana with VictoriaMetrics and VictoriaLogs ([phase 6](docs/plans/phase-6-observability.md))
+- [x] Observability: metrics, logs and Grafana with VictoriaMetrics and VictoriaLogs ([phase 6](docs/plans/phase-6-observability.md))
 
 Nice to have, not scheduled: off-host backups of the Palworld volume, Reloader
 (restart pods when a Secret changes), a deploy flow for personal projects
