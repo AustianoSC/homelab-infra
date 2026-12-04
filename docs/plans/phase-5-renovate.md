@@ -22,7 +22,7 @@ tracked from the day they land.
 | Schedule | Saturday before 6am, Pacific | One batch a week, ready to review when you're free to watch a deploy. Security fixes ignore the schedule |
 | New releases | Wait 3 days (`minimumReleaseAge`) | A broken release is usually pulled or patched within days |
 | Major versions | Only when ticked in the Dependency Dashboard | Majors need reading release notes first; they shouldn't open PRs on their own |
-| Auto-merge | Only for files under `.github/`, `.pre-commit-config.yaml` and `scripts/requirements.txt`, minor and patch only | They change CI and local tooling, never the cluster, and CI tests them |
+| Auto-merge | Only for files under `.github/`, `.pre-commit-config.yaml` and `scripts/requirements.txt`, minor and patch only | They change CI and local tooling, never the cluster; CI exercises the workflow and `requirements.txt` changes |
 | Everything else | Manual merge, labelled `deploys-on-merge` or `needs-make` | Merging a `kubernetes/` change deploys it within minutes. k3s, the Argo CD chart, providers and collections do nothing until a `make` target runs |
 | Not tracked | The Ubuntu cloud image, kubeconform, `python-version` in CI | Each is pinned with a checksum or by date that Renovate can't recompute. Checked by hand (see Notes) |
 | Argo CD Image Updater | Not used | Renovate already proposes new image tags as PRs, so every deploy stays a commit in Git |
@@ -37,9 +37,9 @@ tracked from the day they land.
 | `ansible/requirements.yml` | Collections pinned to exact versions instead of `>=` |
 | `.github/workflows/lint.yml` | `# renovate:` comments for `tofu_version` and ansible-lint (moved into an `env` variable) |
 | `.pre-commit-config.yaml` | New hook: `renovate-config-validator` |
-| `kubernetes/infra/metallb/README.md` | The chart version line removed; the Application is the one place it's set |
-| `docs/adr/0010-renovate-for-dependency-updates.md` | New: the decisions above |
-| `README.md`, `docs/bootstrap.md` | How updates arrive, what the labels mean; installing the app as a one-time setup step |
+| `kubernetes/infra/metallb/README.md`, `values.yaml` | Duplicate chart version removed from the README, and `values.yaml` pointed at the Application instead |
+| `docs/adr/0011-renovate-for-dependency-updates.md`, `docs/adr/README.md` | New: the decisions above, indexed in `docs/adr/README.md` |
+| `README.md`, `docs/bootstrap.md` | How updates arrive, what the labels mean, the new pre-commit hook; installing the app and ruleset as one-time setup |
 
 ## Part 1: Get the repo ready
 
@@ -84,24 +84,29 @@ tracked from the day they land.
 - [ ] **2. Pin the Ansible collections.** `>=1.6.0` installs whatever is
   newest on the day, so two runs of `make cluster` can use different code, and
   Renovate has nothing to bump. Pin each to the version installed now
-  (`ansible-galaxy collection list ansible.posix community.general`):
+  (`ansible-galaxy collection list`, which lists all collections; don't pass
+  two names at once):
   ```yaml
   collections:
     - name: ansible.posix
-      version: "2.1.0"        # the version listed, not this placeholder
+      version: "2.2.2"        # the version listed, not this placeholder
     - name: community.general
-      version: "13.5.0"
+      version: "14.0.1"
   ```
 
 - [ ] **3. Drop the second copy of the MetalLB version.** Delete the
   `Chart version: **0.16.1**` line from `kubernetes/infra/metallb/README.md`
   and leave the sentence that says the version is `targetRevision` in the
-  Application. Otherwise every MetalLB PR leaves the README out of date.
+  Application. Update the header comment in
+  `kubernetes/infra/metallb/values.yaml` so it points to
+  `kubernetes/argocd/applications/metallb.yaml` instead of the README
+  (matching `kubernetes/infra/external-secrets/values.yaml`). Otherwise every
+  MetalLB PR leaves the README out of date.
 
 - [ ] **4. Write `.github/renovate.json5`.**
   ```json5
   // Dependency updates. Run by the hosted Mend Renovate GitHub App; see
-  // docs/adr/0010-renovate-for-dependency-updates.md.
+  // docs/adr/0011-renovate-for-dependency-updates.md.
   {
     $schema: "https://docs.renovatebot.com/renovate-schema.json",
     extends: [
@@ -128,12 +133,18 @@ tracked from the day they land.
           "/^\\.github/workflows/.+\\.ya?ml$/",
         ],
         matchStrings: [
-          "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?\\s*\\n\\s*\\S+\\s*:?=?\\s*\"?(?<currentValue>[^\"\\s]+)\"?",
+          "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: registryUrl=(?<registryUrl>\\S+))?\\s*\\n\\s*[^:=\\s]+\\s*[:=]+\\s*['\"]?(?<currentValue>[^'\"\\s]+)['\"]?",
         ],
       },
     ],
 
     packageRules: [
+      {
+        description: "Application manifests pointing at this repo's main branch aren't versioned tags",
+        matchManagers: ["argocd"],
+        matchDatasources: ["git-tags"],
+        enabled: false,
+      },
       {
         description: "required_version is checked by OpenTofu, not a Terraform release to track",
         matchManagers: ["terraform"],
@@ -184,7 +195,7 @@ tracked from the day they land.
         prBodyNotes: ["Restarts the Palworld pod and disconnects players. Merge when nobody is online."],
       },
       {
-        description: "CI and local tooling only: nothing on the cluster changes, and CI tests it",
+        description: "CI and local tooling only: nothing on the cluster changes",
         matchFileNames: [".github/**", ".pre-commit-config.yaml", "scripts/requirements.txt"],
         matchUpdateTypes: ["minor", "patch", "digest", "pinDigest"],
         groupName: "CI and tooling",
@@ -194,41 +205,67 @@ tracked from the day they land.
   }
   ```
 
-- [ ] **5. Check the config before it goes live.** Two checks, both with Node
-  installed (`brew install node`), neither touching GitHub:
+- [ ] **5. Check the config before it goes live.** Two checks, neither touching
+  GitHub. Use Node 24 LTS (`nvm install 24 && nvm use 24`, or
+  `brew install node@24`) and pin `renovate@latest`: Renovate restricts
+  `engines.node` to LTS releases, so on an odd-numbered Node such as 25 an
+  unpinned `npx --package renovate` silently installs Renovate 37 (which
+  rejects `managerFilePatterns`) and lacks prebuilt `re2` binaries.
 
   | Check | Command | Expected |
   | --- | --- | --- |
-  | Valid config | `npx --yes --package renovate -- renovate-config-validator .github/renovate.json5` | `Config validated successfully` |
-  | What it finds | `LOG_LEVEL=debug npx --yes renovate --platform=local --dry-run=lookup 2>&1 \| tee /tmp/renovate.log` | The dependencies listed below, each with its current version |
+  | Valid config | `npx --yes --package renovate@latest -- renovate-config-validator --strict` | `Config validated successfully against 1 file(s)` |
+  | What it finds | `LOG_LEVEL=debug npx --yes --package renovate@latest -- renovate --platform=local --dry-run=lookup 2>&1 \| tee /tmp/renovate.log` | The dependencies listed below, each with its current version |
+
+  Omit the filename argument to `renovate-config-validator`: passing a path
+  makes it validate as a self-hosted global config unless `--no-global` is also
+  passed.
 
   In the log, search for `packageFiles with updates`. It should list:
-  MetalLB and External Secrets (`argocd`), the Palworld image
-  (`kubernetes`), `argo-cd` and `k3s-io/k3s` and `opentofu/opentofu` and
-  `ansible-lint` (`regex`), `bpg/proxmox` and `hashicorp/local`
-  (`terraform`), the two collections (`ansible-galaxy`), the Actions
-  (`github-actions`), the hooks (`pre-commit`) and `pyyaml`
-  (`pip_requirements`). If one is missing, its comment or file pattern is
-  wrong. If `k3s-io/k3s` shows `invalid-version`, the `versioning` regex is
-  wrong.
+  MetalLB and External Secrets (`argocd`, with the `homelab-infra.git` `main`
+  sources disabled), the Palworld image (`kubernetes`), `argo-cd` and
+  `k3s-io/k3s` and `opentofu/opentofu` and `ansible-lint` (`regex`),
+  `bpg/proxmox` and `hashicorp/local` (`terraform`), the two collections
+  (`ansible-galaxy`), the Actions (`github-actions`), the hooks (`pre-commit`)
+  and `pyyaml` (`pip_requirements`). If one is missing, its comment or file
+  pattern is wrong. If `k3s-io/k3s` shows `invalid-version`, the `versioning`
+  regex is wrong.
 
   Then add the validator to `.pre-commit-config.yaml` so a broken config
-  can't be committed (pin `rev` to the latest tag of
-  `renovatebot/pre-commit-hooks`; Renovate keeps it current from then on):
+  can't be committed. Pin `rev` to the latest tag from
+  `git ls-remote --tags --refs https://github.com/renovatebot/pre-commit-hooks.git | tail -n 1`
+  (note: bare SemVer such as `45.9.1`, **no `v` prefix**; Renovate keeps it
+  current from then on), and pass `--no-global` because `pre-commit` supplies
+  the filename as a positional argument:
   ```yaml
     - repo: https://github.com/renovatebot/pre-commit-hooks
-      rev: <latest tag>
+      rev: <latest tag, no v prefix>
       hooks:
         - id: renovate-config-validator
-          args: [--strict]
+          args: [--strict, --no-global]
   ```
+  Run `pre-commit run renovate-config-validator --all-files` to verify the hook
+  installs and passes (`pre-commit` provisions its own LTS Node via `nodeenv`).
 
-- [ ] **6. Commit and push** steps 1 to 5. CI should pass unchanged. The
+- [ ] **6. Docs.** Write `docs/adr/0011-renovate-for-dependency-updates.md`
+  (the decisions table above, matching the format of the existing ADRs) and add
+  `0011` to the table in `docs/adr/README.md`. In `README.md`, mention
+  `renovate-config-validator` in the pre-commit hooks list and add a short
+  "Dependency updates" section: Renovate opens PRs on Saturdays, the Dependency
+  Dashboard issue lists everything, and what the two labels mean (leave the
+  Status checkbox for phase 5 unchecked until Part 3 is complete). In
+  `docs/bootstrap.md`, add installing the app and the branch ruleset as
+  one-time setup.
+
+- [ ] **7. Verify, commit and push** steps 1 to 6. Run `make lint` and
+  `pre-commit run --all-files` locally first. CI should pass unchanged: the
   ansible-lint and OpenTofu versions are the same, only written differently.
+  *(Autonomous agent handoff stops after local verification / commit unless
+  asked to push; Part 2 and Part 3 need GitHub admin access and the cluster.)*
 
 ## Part 2: Turn it on
 
-- [ ] **7. Protect `main` so auto-merge waits for CI.** In the repo on GitHub:
+- [ ] **8. Protect `main` so auto-merge waits for CI.** In the repo on GitHub:
   1. Settings, General: tick **Allow auto-merge**.
   2. Settings, Rules, Rulesets: a new branch ruleset for `main`, with
      **Require status checks to pass** listing the four lint jobs
@@ -239,7 +276,7 @@ tracked from the day they land.
 
   Without this, an auto-merge PR could merge before CI finishes.
 
-- [ ] **8. Install the app.** Install the
+- [ ] **9. Install the app.** Install the
   [Renovate GitHub App](https://github.com/apps/renovate) with **Only select
   repositories**: `homelab-infra`. The config is already on `main`, so it
   skips its onboarding PR (if it opens one anyway, close it). Within an hour
@@ -260,7 +297,7 @@ tracked from the day they land.
 
 ## Part 3: The first round
 
-- [ ] **9. Work through the first PRs, in this order.** The first round is the
+- [ ] **10. Work through the first PRs, in this order.** The first round is the
   biggest, because nothing has been updated by a tool before.
   1. **CI and tooling** (one grouped PR): merges itself when CI passes. If
      CI fails, read why before re-running; that's the case auto-merge is
@@ -278,12 +315,7 @@ tracked from the day they land.
   5. **k3s** last, on its own: etcd snapshot, merge, `make cluster`, then
      `kubectl get nodes` shows the new version on all three nodes and every
      Application is Healthy.
-
-- [ ] **10. Docs.** ADR 0010 (the decisions table above). In `README.md`, a
-  short "Dependency updates" section: Renovate opens PRs on Saturdays, the
-  Dependency Dashboard issue lists everything, and what the two labels mean.
-  In `docs/bootstrap.md`, installing the app and the ruleset as one-time
-  setup.
+  6. Tick the phase 5 checkbox in `README.md`.
 
 ## Rolling back
 
