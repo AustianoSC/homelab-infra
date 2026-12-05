@@ -255,10 +255,10 @@ tracked from the day they land.
   2. Settings, Rules, Rulesets: a new branch ruleset for `main`, with
 
      **Require status checks to pass** listing the four lint jobs
-       (`OpenTofu fmt, validate, tflint`, `ansible-lint`,
-       `Kubernetes manifests (helm template, kubeconform)`, `gitleaks`). Add the
-       **Repository admin** role to the bypass list, so your own pushes to
-       `main` keep working as they do now.
+        (`OpenTofu fmt, validate, tflint`, `ansible-lint`,
+        `Kubernetes manifests (helm template, kubeconform)`, `gitleaks`). Add the
+        **Repository admin** role to the bypass list, so your own pushes to
+        `main` keep working as they do now.
   Without this, an auto-merge PR could merge before CI finishes.
 
 - [x] **9. Install the app.** Install the
@@ -279,28 +279,28 @@ tracked from the day they land.
 
 ## Part 3: The first round
 
-- [ ] **10. Work through the first PRs, in this order.** The first round is the
+- [x] **10. Work through the first PRs, in this order.** The first round is the
   biggest, because nothing has been updated by a tool before.
   1. **CI and tooling** (one grouped PR): merges itself when CI passes. If
 
      CI fails, read why before re-running; that's the case auto-merge is
-       meant to stop.
+        meant to stop.
   2. **Charts** (`deploys-on-merge`), one at a time: read the release notes,
 
      merge, then check the Application is Synced and Healthy before the next.
-       External Secrets: also check `kubectl get clustersecretstore onepassword`
-       is still `Valid`.
+        External Secrets: also check `kubectl get clustersecretstore onepassword`
+        is still `Valid`.
   3. **Providers** (`needs-make`): check the PR changed
 
      `infra/.terraform.lock.hcl` as well as the constraint. If it didn't, or CI
-       fails on the lock, check out the branch and run
-       `cd infra && tofu init -upgrade && tofu providers lock -platform=linux_amd64 -platform=darwin_arm64`,
-       push, then merge and run `make plan` (no changes expected).
+        fails on the lock, check out the branch and run
+        `cd infra && tofu init -upgrade && tofu providers lock -platform=linux_amd64 -platform=darwin_arm64`,
+        push, then merge and run `make plan` (no changes expected).
   4. **Palworld**: when nobody is online.
   5. **k3s** last, on its own: etcd snapshot, merge, `make cluster`, then
 
      `kubectl get nodes` shows the new version on all three nodes and every
-       Application is Healthy.
+        Application is Healthy.
   6. Tick the phase 5 checkbox in `README.md`.
 
 ## Rolling back
