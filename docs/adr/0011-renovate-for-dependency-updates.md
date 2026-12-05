@@ -25,9 +25,10 @@ Track pinned versions with the hosted **Mend Renovate GitHub App**, installed
 on this repo only and configured in `.github/renovate.json5` (JSON5 so the
 config can carry comments like every other file in the repo).
 
-- **Weekly batch with a cooldown.** PRs open on Friday before 6am Pacific,
-  after a 3-day `minimumReleaseAge` so pulled or hotfixed releases settle
-  first. Security fixes ignore the schedule (Dependabot alerts stay on so
+- **Weekly batch with a cooldown.** PRs open on Fridays and Saturdays Pacific
+  (`* * * * 5,6` — a 48-hour window so the hosted app's background poll doesn't
+  miss it), after a 3-day `minimumReleaseAge` so pulled or hotfixed releases
+  settle first. Security fixes ignore the schedule (Dependabot alerts stay on so
   Renovate picks them up, with no `dependabot.yml`).
 - **Major updates opt-in.** Major bumps wait in the `Dependency Dashboard`
   issue (`dependencyDashboardApproval: true`) until ticked after reading the

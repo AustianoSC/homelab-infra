@@ -183,7 +183,7 @@ key registered in `infra/access.tf`.
 The hosted Mend Renovate GitHub App watches pinned versions across the repo
 (configured in [`.github/renovate.json5`](.github/renovate.json5); see
 [ADR 0011](docs/adr/0011-renovate-for-dependency-updates.md)). Updates arrive in
-a weekly batch on Friday mornings Pacific after a 3-day release cooldown,
+a weekly batch on Fridays and Saturdays Pacific after a 3-day release cooldown,
 while security alerts open immediately. Major updates wait in the repository's
 `Dependency Dashboard` issue until ticked.
 
