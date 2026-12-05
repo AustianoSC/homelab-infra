@@ -27,7 +27,7 @@ jobs:
 
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: 1.13.1
+          tofu_version: 1.13.11
           tofu_wrapper: false
 
       - name: Check formatting
@@ -56,14 +56,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.15"
 
       - name: Install ansible-lint and collections
         env:
           # renovate: datasource=pypi depName=ansible-lint
-          ANSIBLE_LINT_VERSION: 26.10.0
+          ANSIBLE_LINT_VERSION: 26.11.1
         run: |
           pip install "ansible-lint==${ANSIBLE_LINT_VERSION}"
           ansible-galaxy collection install -r ansible/requirements.yml
@@ -85,9 +85,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: "3.15"
 
       # No action exists for kubeconform, so the release is pinned by version
       # and its sha256 is checked.
