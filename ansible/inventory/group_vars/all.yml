@@ -7,7 +7,7 @@ timezone: America/Los_Angeles
 # cluster (server first, then agents). Current releases:
 # https://update.k3s.io/v1-release/channels
 # renovate: datasource=github-releases depName=k3s-io/k3s
-k3s_version: v1.36.6+k3s1
+k3s_version: v1.37.2+k3s1
 
 k3s_server_ip: "{{ hostvars[groups['k3s_server'][0]]['ansible_host'] }}"
 k3s_server_url: "https://{{ k3s_server_ip }}:6443"
