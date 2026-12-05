@@ -13,7 +13,7 @@ HELM    := helm --kubeconfig $(KUBECONFIG_FILE) --kube-context homelab
 # Argo CD chart. Argo CD is the one component installed by
 # hand; everything else is deployed by it from kubernetes/argocd/applications.
 # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
-ARGOCD_CHART_VERSION := 10.20.2
+ARGOCD_CHART_VERSION := 10.20.4
 
 # Keeps `make lint` from touching the real .terraform/ used by plan and apply.
 LINT_DATA_DIR := $(CURDIR)/.tofu-lint
