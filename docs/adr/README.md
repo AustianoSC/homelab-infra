@@ -18,3 +18,9 @@ they are never rewritten to hide a change of mind.
 | [0010](0010-dns-names-in-dnsmasq.md) | Internal DNS names in dnsmasq, with AdGuard forwarding to it | Accepted |
 | [0011](0011-renovate-for-dependency-updates.md) | Dependency updates with the hosted Renovate GitHub App | Accepted |
 | [0012](0012-victoriametrics-for-observability.md) | VictoriaMetrics, VictoriaLogs and Grafana for observability | Accepted |
+| [0013](0013-gpu-passthrough-to-a-k3s-node.md) | GPUs passed through to a dedicated k3s node, driver pinned to 580 | Proposed |
+| [0014](0014-llama-cpp-for-inference.md) | llama.cpp's llama-server for model serving | Proposed |
+| [0015](0015-litellm-as-the-ai-gateway.md) | LiteLLM as the gateway for models and MCP tools, with OPA and approvals as plugins | Proposed |
+| [0016](0016-phoenix-for-llm-tracing.md) | Arize Phoenix for LLM tracing | Proposed |
+| [0017](0017-desktop-gpu-as-an-opportunistic-backend.md) | The desktop's RTX 4090 as an opportunistic backend behind LiteLLM | Proposed |
+| [0018](0018-delegated-authorization-for-agents-with-opa.md) | Delegated authorization for agents with OPA | Proposed |

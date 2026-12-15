@@ -76,6 +76,20 @@ Design choices and their trade-offs are recorded in [docs/adr](docs/adr).
 - [ ] Dependency update PRs with Renovate ([phase 5](docs/plans/phase-5-renovate.md))
 - [x] Observability: metrics, logs and Grafana with VictoriaMetrics and VictoriaLogs ([phase 6](docs/plans/phase-6-observability.md))
 
+Next, a self-hosted AI platform: local models on the GPUs, a governed gateway
+and an agent ([roadmap](docs/plans/ai-platform-roadmap.md)):
+
+- [ ] GPU node: Titan X and GTX 1080 passed through to a k3s node ([phase 7](docs/plans/phase-7-gpu-node.md))
+- [ ] Inference: `llama-server` on each GPU (phase 8)
+- [ ] Desktop RTX 4090 as an optional, preferred backend when it's switched on: Docker Compose on Docker Desktop (phase 8b)
+- [ ] vLLM on the desktop, benchmarked against llama.cpp (phase 8c, optional)
+- [ ] Gateway: LiteLLM with virtual keys, budgets and tracing (phase 9)
+- [ ] Hermes Agent, reachable from Telegram, egress locked to the gateway (phase 10)
+- [ ] Guardrails and content classification (phase 11)
+- [ ] Agent authorization with OPA: personas and roles, tool and data policies, a governed data service (phase 12)
+- [ ] Human approval and session labels (phase 13)
+- [ ] Portfolio write-ups, threat model and evals (phase 14)
+
 Nice to have, not scheduled: off-host backups of the Palworld volume, Reloader
 (restart pods when a Secret changes), a deploy flow for personal projects
 (new image tags arrive as Renovate PRs), and DNS names from the cluster with
