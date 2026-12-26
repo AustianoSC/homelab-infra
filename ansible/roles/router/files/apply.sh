@@ -177,7 +177,7 @@ fi
 
 # --- Apply, with a way back -------------------------------------------------
 mkdir -p "$RB"
-rm -f "$RB"/*
+rm -f "${RB:?}/*"
 cp /etc/config/wireguard_server /etc/config/network /etc/config/firewall /etc/config/dhcp "$RB/"
 
 cat > "$RB/restore.sh" <<'HOMELAB_RESTORE'
