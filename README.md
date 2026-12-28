@@ -73,7 +73,7 @@ Design choices and their trade-offs are recorded in [docs/adr](docs/adr).
 - [x] Secrets from 1Password via External Secrets, encrypted at rest in k3s ([phase 3](docs/plans/phase-3-external-secrets.md))
 - [x] Router WireGuard peers and firewall rules managed by Ansible ([phase 4](docs/plans/phase-4-router-as-code.md))
 - [x] Internal `.internal` DNS names managed by Ansible, in dnsmasq on the router ([phase 4b](docs/plans/phase-4b-router-dns.md))
-- [ ] Dependency update PRs with Renovate ([phase 5](docs/plans/phase-5-renovate.md))
+- [x] Dependency update PRs with Renovate ([phase 5](docs/plans/phase-5-renovate.md))
 - [x] Observability: metrics, logs and Grafana with VictoriaMetrics and VictoriaLogs ([phase 6](docs/plans/phase-6-observability.md))
 
 Next, a self-hosted AI platform: local models on the GPUs, a governed gateway
@@ -123,9 +123,9 @@ From then on, every `git commit` first runs:
 - `renovate-config-validator` (`--strict`) when `.github/renovate.json5` changes;
 - `tofu fmt` on `.tf` files;
 - when anything under `kubernetes/` changes, a render-and-validate of every
-  manifest Argo CD would deploy (`helm template` and `kubeconform`). It needs
-  `helm`, `kubeconform` and network access; offline, use
-  `SKIP=k8s-validate git commit`.
+manifest Argo CD would deploy (`helm template` and `kubeconform`). It needs
+`helm`, `kubeconform` and network access; offline, use
+`SKIP=k8s-validate git commit`.
 
 Hooks that fix files (whitespace, newlines, `tofu fmt`) fail the commit once:
 review the change, `git add` it, and commit again. `git commit --no-verify`
@@ -201,14 +201,14 @@ a weekly batch on Fridays and Saturdays Pacific after a 3-day release cooldown,
 while security alerts open immediately. Major updates wait in the repository's
 `Dependency Dashboard` issue until ticked.
 
-- **CI and local tooling** (`.github/**`, `.pre-commit-config.yaml`,
-  `scripts/requirements.txt`): minor, patch and digest updates are grouped and
-  auto-merge once CI passes.
-- **`deploys-on-merge`**: changes under `kubernetes/` (Helm charts, app
-  images). Merging lets Argo CD apply them to the cluster within minutes.
-- **`needs-make`**: k3s, the Argo CD chart, OpenTofu providers and Ansible
-  collections. Merging changes nothing on the cluster until the `make` target
-  named in the PR runs.
+- **CI and local tooling** (`.github/`**, `.pre-commit-config.yaml`,
+`scripts/requirements.txt`): minor, patch and digest updates are grouped and
+auto-merge once CI passes.
+- `deploys-on-merge`: changes under `kubernetes/` (Helm charts, app
+images). Merging lets Argo CD apply them to the cluster within minutes.
+- `needs-make`: k3s, the Argo CD chart, OpenTofu providers and Ansible
+collections. Merging changes nothing on the cluster until the `make` target
+named in the PR runs.
 
 ## Destroy
 
