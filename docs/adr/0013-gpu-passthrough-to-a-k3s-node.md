@@ -31,10 +31,13 @@ against a 10Gi request, and `k3s-worker-2` 3.5GB of its 8GB.
   advertises `nvidia.com/gpu`.
 - **Taint the node**, so only pods that tolerate it and request a GPU run
   there.
-- **Give it 6GB, paid for by right-sizing.** Palworld's memory request drops
-  from 10Gi to 2.5Gi (limit 6Gi), `k3s-worker-1` goes from 16GB to 12GB and
-  `k3s-worker-2` from 8GB to 6GB, so the total stays at 27GB. Inference needs
-  little system RAM when the model is fully on the GPU, so 6GB is enough.
+- **Give it 10GB, paid for by right-sizing.** Based on a month of Grafana
+  metrics, Palworld's memory request drops from 10Gi to 1Gi (limit 6Gi),
+  `k3s-worker-1` goes from 16GB to 10GB, and `k3s-worker-2` from 8GB to 4GB,
+  giving `k3s-gpu-1` 10GB while keeping the cluster total at 27GB. Inference
+  with full GPU offload needs only a couple gigabytes of RAM, so 10GB leaves
+  comfortable headroom for model loading, KV/prompt caches, and future
+  experiments.
 
 ## Alternatives
 
@@ -70,9 +73,9 @@ against a 10Gi request, and `k3s-worker-2` 3.5GB of its 8GB.
   compute capability 6.1.
 - The Proxmox host needs a one-time VFIO setup (in `docs/bootstrap.md`), which
   `make rebuild` doesn't reproduce, like the API user.
-- `k3s-gpu-1`'s 6GB is pinned for DMA and can't be ballooned or overcommitted.
+- `k3s-gpu-1`'s 10GB is pinned for DMA and can't be ballooned or overcommitted.
 - Palworld keeps running, with a 6Gi limit instead of 14Gi. Its memory grows
   with players and uptime, so the limit is checked against a few weekends of
   metrics; an OOM kill shows in Grafana.
-- `k3s-worker-1` (12GB) hosts both Palworld and, from phase 9, the platform
+- `k3s-worker-1` (10GB) hosts both Palworld and, from phase 9, the platform
   services, so its use is re-checked before each phase adds to it.

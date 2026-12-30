@@ -40,31 +40,30 @@ and GTX 1080 (8GB, 6.1) give 20GB of VRAM, but:
 
 **Memory is allocated generously, not used.** The three nodes are given 27GB
 of the host's 32GB, but on 2026-12-04 the whole cluster used about 7.9GB
-(Palworld 1.3GB, peaking at 1.55GB; monitoring 1.9GB). What blocked new
-workloads was Palworld's 10Gi request, not its use. So the GPU node is paid
-for by right-sizing, not by giving anything up: Palworld's request drops to
-2.5Gi (limit 6Gi), `k3s-worker-1` goes from 16GB to 12GB, `k3s-worker-2` from
-8GB to 6GB, and a 6GB GPU node fits in the same 27GB. The monitoring history
-was only a day old when this was measured, so these numbers get re-checked
-after a weekend of Palworld sessions, before phase 9 adds the platform
-services. 64GB of RAM is a nice-to-have (Langfuse, bigger experiments), not a
-requirement.
+(Palworld 1.3GB, peaking at 1.55GB; monitoring 1.9GB), and a full month of
+Grafana history confirmed low steady-state use. What blocked new workloads was
+Palworld's 10Gi request, not its use. So the GPU node is paid for by
+right-sizing, not by giving anything up: Palworld's request drops to 1Gi
+(limit 6Gi), `k3s-worker-1` goes from 16GB to 10GB, `k3s-worker-2` from 8GB to
+4GB, and a 10GB GPU node fits in the same 27GB. 64GB of RAM is a nice-to-have
+(Langfuse, bigger experiments), not a requirement.
 
 | VM | Today | Phases 7-13 | Used on 2026-12-04 |
 | --- | --- | --- | --- |
 | `k3s-cp-1` | 3GB | 3GB | 2.2GB |
-| `k3s-worker-1` | 16GB | 12GB (Palworld and the AI platform services) | 2.2GB |
-| `k3s-worker-2` | 8GB | 6GB (monitoring) | 3.5GB |
-| `k3s-gpu-1` | none | 6GB (inference only) | |
+| `k3s-worker-1` | 16GB | 10GB (Palworld and the AI platform services) | 2.2GB |
+| `k3s-worker-2` | 8GB | 4GB (monitoring) | 3.5GB |
+| `k3s-gpu-1` | none | 10GB (inference only) | |
 | Total | 27GB | 27GB | 7.9GB |
 
 The GPU node stays separate from `k3s-worker-1` even though merging would save
 about 1GB (one guest OS and k3s agent): GPU work means reboots for drivers and
 the occasional GPU hang, and on a shared node each of those would disconnect
 Palworld players. With full GPU offload, each `llama-server` needs only 1-2GB
-of system RAM, so 6GB is enough for inference.
+of system RAM, so 10GB leaves comfortable headroom for model loading, disk/KV
+caches, and experiments.
 
-Rough requests for what joins Palworld on `k3s-worker-1` (12GB). These are
+Rough requests for what joins Palworld on `k3s-worker-1` (10GB). These are
 estimates to be replaced with `kubectl top` numbers as each phase lands:
 
 | Workload | Memory (estimate) |
@@ -76,11 +75,12 @@ estimates to be replaced with `kubectl top` numbers as each phase lands:
 | OPA (gateway and data service), approval service, ntfy | 0.3GB |
 | Data service and third-party MCP servers | 0.5GB |
 | Arize Phoenix | 0.5GB |
-| Total | about 5-7.5GB, plus Palworld's 2.5Gi request (6Gi limit) |
+| Total | about 5-7.5GB, plus Palworld's 1Gi request (6Gi limit) |
 
-That is tight on 12GB once a second persona's Hermes runs. If the measured
+That is tight on 10GB once a second persona's Hermes runs. If the measured
 numbers say so, persona Deployments other than mine can be scaled to zero
-outside demos, or `k3s-worker-2`'s headroom used for the stateless services.
+outside demos, or `k3s-gpu-1` / `k3s-worker-2` headroom can be rebalanced via
+OpenTofu.
 
 ## Architecture
 
@@ -276,7 +276,7 @@ Content classification feeds the same policies as context:
 | Phase | Goal | Done means |
 | --- | --- | --- |
 | [7. GPU node](phase-7-gpu-node.md) | Right-size Palworld and the workers, install the Titan X, pass both GPUs through to a new `k3s-gpu-1` VM with the 580 driver and the NVIDIA container toolkit, NVIDIA device plugin, GPU metrics | A pod on `k3s-gpu-1` runs `nvidia-smi` and sees both GPUs; GPU utilization, memory and temperature are in Grafana |
-| 8. Inference | `llama-server` per GPU, model files on a PVC fetched by a Job pinned to a Hugging Face revision, a benchmark and a tool-calling smoke test | `/v1/chat/completions` with tools works on both servers; tokens per second recorded in the plan |
+| [8. Inference](phase-8-inference.md) | `llama-server` per GPU, model files on a PVC fetched by a Job pinned to a Hugging Face revision, a benchmark and a tool-calling smoke test | `/v1/chat/completions` with tools works on both servers; tokens per second recorded in the plan |
 | 8b. Desktop GPU (optional) | `desktop/`: a Docker Compose file with a `llamacpp` profile (`llama-server`) on the desktop's RTX 4090 (Docker Desktop, WSL2 backend), `make llm-up` and `make llm-down`, the firewall rule, `desktop.internal`; added to LiteLLM in phase 9 ([ADR 0017](../adr/0017-desktop-gpu-as-an-opportunistic-backend.md)) | From a k3s node, `curl http://desktop.internal:8000/v1/models` with the key lists `agent-desktop`, and without the key or from another LAN device it fails; after phase 9, `agent` answers from the 4090 when it's up and from the Titan X when it's down, with no client change |
 | 8c. vLLM on the desktop (optional, any time after 8b) | A `vllm` profile in `desktop/compose.yaml`, serving the same model name on the same port, and a benchmark against `llama-server` with the same model: single-user latency, throughput at 1, 4 and 16 concurrent requests, FP8 against 4-bit quality on the phase 8 tool-calling eval | `make llm-up ENGINE=vllm` serves `agent-desktop` with no LiteLLM change; the benchmark results are written up, and decide which engine is the desktop's default |
 | 9. Gateway | CloudNativePG, LiteLLM with aliases (`agent`, `fast`, `embed`, `rerank`, `frontier`), virtual keys, budgets, Phoenix tracing ([ADR 0016](../adr/0016-phoenix-for-llm-tracing.md)), `llm.internal` | Each consumer has its own key; spend, latency and full traces are visible |

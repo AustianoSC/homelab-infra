@@ -24,9 +24,13 @@ pre-commit hooks (see the README).
    ```bash
    pveum user add tofu@pve --comment "OpenTofu"
    pveum role add TofuProvisioner --privs "<privileges from the bpg/proxmox docs for your PVE version>"
+   pveum role modify TofuProvisioner --append --privs "Mapping.Audit Mapping.Modify Mapping.Use"
    pveum acl modify / --users tofu@pve --roles TofuProvisioner
    pveum user token add tofu@pve provider --privsep 0
    ```
+
+   The `Mapping.*` privileges allow `tofu@pve` to manage Proxmox PCI resource
+   mappings (`infra/gpu.tf`) and attach them to `k3s-gpu-1` without `root@pam`.
 
 2. Store the token in 1Password as the **full string**
    `tofu@pve!provider=<secret>`, not just the secret. The provider rejects
@@ -53,10 +57,54 @@ The storage names used in `infra/nodes.tf` (`nvme-ssd-1tb`, `sata-ssd-1tb`) must
 exist on the host as directory storages with `images` and `snippets` enabled,
 and `local` must allow `import` for the Ubuntu cloud image.
 
+### GPU passthrough (one-time host setup)
+
+1. In UEFI/BIOS (ASUS PRIME Z690-P WIFI): enable VT-d and Above 4G Decoding,
+   set the Intel iGPU as primary display (so the host never initializes either
+   NVIDIA card), and disable CSM.
+2. On the Proxmox host, load VFIO modules at boot (`/etc/modules-load.d/vfio.conf`):
+
+   ```text
+   vfio
+   vfio_iommu_type1
+   vfio_pci
+   ```
+
+3. Bind both GPUs and their HDMI audio functions (IDs from `lspci -nn -d 10de:`)
+   to `vfio-pci` in `/etc/modprobe.d/vfio.conf`:
+
+   ```text
+   options vfio-pci ids=10de:1b00,10de:10ef,10de:1b80,10de:10f0
+   softdep nouveau pre: vfio-pci
+   softdep nvidia pre: vfio-pci
+   softdep nova_core pre: vfio-pci
+   softdep snd_hda_intel pre: vfio-pci
+   ```
+
+4. Blacklist host NVIDIA drivers in `/etc/modprobe.d/blacklist-gpu.conf`:
+
+   ```text
+   blacklist nouveau
+   blacklist nvidia
+   blacklist nvidiafb
+   blacklist nova_core
+   ```
+
+5. Rebuild initramfs and reboot:
+
+   ```bash
+   update-initramfs -u -k all
+   reboot
+   ```
+
+   After reboot, `lspci -nnk -d 10de:` should show `Kernel driver in use: vfio-pci`
+   for all four functions (`01:00.0`, `01:00.1`, `05:00.0`, `05:00.1`), and each
+   card should share its IOMMU group only with its own audio function.
+
 ## Network
 
 - The router's DHCP pool must not overlap the node addresses
-  (`192.168.8.11` - `.13`) or the MetalLB pools (`192.168.8.48/29` and
+  (`192.168.8.11` - `.14`) or the MetalLB pools (`192.168.8.48/29` and
   `192.168.8.56/29`). The GL.iNet default pool is `.100` - `.249`.
 - Give the Proxmox host a DHCP reservation, since it sits inside that pool.
 - The `.internal` names are `dns_records` in

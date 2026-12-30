@@ -1,6 +1,7 @@
 # 0014. llama.cpp's llama-server for model serving
 
-Status: Proposed (2026-12). To be built in phase 8; see the
+Status: Proposed (2026-12). To be built in phase 8; see
+[the plan](../plans/phase-8-inference.md) and the
 [AI platform roadmap](../plans/ai-platform-roadmap.md).
 
 ## Context
