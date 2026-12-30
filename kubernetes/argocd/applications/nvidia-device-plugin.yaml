@@ -1,0 +1,35 @@
+# NVIDIA Kubernetes device plugin: advertises `nvidia.com/gpu` on nodes labeled
+# with `nvidia.com/gpu.present=true` (k3s-gpu-1).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nvidia-device-plugin
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://nvidia.github.io/k8s-device-plugin
+      chart: nvidia-device-plugin
+      targetRevision: 0.20.2
+      helm:
+        releaseName: nvidia-device-plugin
+        valueFiles:
+          - $values/kubernetes/infra/nvidia-device-plugin/values.yaml
+    - repoURL: https://github.com/AustianoSC/homelab-infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: nvidia-device-plugin
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

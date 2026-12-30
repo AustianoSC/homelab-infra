@@ -21,7 +21,7 @@ spec:
       labels:
         app.kubernetes.io/name: palworld
     spec:
-      # The 16GB worker. Also keeps the pod on the node that holds its data.
+      # The 10GB worker. Also keeps the pod on the node that holds its data.
       nodeSelector:
         kubernetes.io/hostname: k3s-worker-1
       # Kubernetes would otherwise inject PALWORLD_PORT and similar variables
@@ -103,16 +103,9 @@ spec:
           resources:
             requests:
               cpu: "4"
-              # Not the full limit: the node's MetalLB speaker and system pods
-              # have to fit beside it, and Local traffic needs the speaker on
-              # this node.
-              memory: 10Gi
+              memory: 1Gi
             limits:
-              # The node has 16GiB. This leaves about 2GiB for the OS and k3s,
-              # so Kubernetes kills the container rather than the node's OOM
-              # killer picking an arbitrary victim. No CPU limit: throttling
-              # makes a game server stutter.
-              memory: 14Gi
+              memory: 6Gi
           volumeMounts:
             - name: data
               mountPath: /palworld

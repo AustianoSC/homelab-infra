@@ -82,3 +82,26 @@ variable "username" {
 variable "ssh_public_keys" {
   type = list(string)
 }
+
+variable "machine" {
+  description = "QEMU machine type (e.g. \"q35\" for PCIe passthrough). Null keeps Proxmox's default."
+  type        = string
+  default     = null
+}
+
+variable "bios" {
+  description = "VM firmware: \"seabios\" or \"ovmf\" (UEFI, adds an EFI disk on the boot datastore)."
+  type        = string
+  default     = "seabios"
+
+  validation {
+    condition     = contains(["seabios", "ovmf"], var.bios)
+    error_message = "bios must be \"seabios\" or \"ovmf\"."
+  }
+}
+
+variable "pci_mappings" {
+  description = "Proxmox PCI resource mapping names to pass through via PCIe (requires machine = \"q35\")."
+  type        = list(string)
+  default     = []
+}

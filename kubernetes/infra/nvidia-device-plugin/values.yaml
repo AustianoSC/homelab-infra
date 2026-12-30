@@ -1,0 +1,26 @@
+# Helm values for the nvidia-device-plugin chart (version pinned in
+# kubernetes/argocd/applications/nvidia-device-plugin.yaml).
+#
+# Runs only on GPU nodes (k3s-gpu-1), using the `nvidia` containerd runtime
+# k3s configures when the NVIDIA Container Toolkit is installed. No
+# time-slicing: each GPU is dedicated to one workload.
+
+runtimeClassName: nvidia
+
+nodeSelector:
+  nvidia.com/gpu.present: "true"
+
+tolerations:
+  - key: CriticalAddonsOnly
+    operator: Exists
+  - key: nvidia.com/gpu
+    operator: Equal
+    value: present
+    effect: NoSchedule
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

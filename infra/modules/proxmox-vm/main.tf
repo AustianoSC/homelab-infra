@@ -36,7 +36,28 @@ resource "proxmox_virtual_environment_vm" "this" {
   # Shut the guest down cleanly (via the agent) before destroying it.
   stop_on_destroy = true
 
+  machine       = var.machine
+  bios          = var.bios
   scsi_hardware = "virtio-scsi-single"
+
+  dynamic "efi_disk" {
+    for_each = var.bios == "ovmf" ? [1] : []
+    content {
+      datastore_id      = var.boot_datastore
+      file_format       = "qcow2"
+      type              = "4m"
+      pre_enrolled_keys = false
+    }
+  }
+
+  dynamic "hostpci" {
+    for_each = var.pci_mappings
+    content {
+      device  = "hostpci${hostpci.key}"
+      mapping = hostpci.value
+      pcie    = true
+    }
+  }
 
   operating_system {
     type = "l26"

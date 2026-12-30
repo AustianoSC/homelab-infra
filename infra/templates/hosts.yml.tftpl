@@ -17,6 +17,25 @@ all:
 %{ if node.role == "agent" ~}
         ${name}:
           ansible_host: ${node.ip}
+%{ if length(node.labels) > 0 ~}
+          k3s_node_labels:
+%{ for label in node.labels ~}
+            - "${label}"
+%{ endfor ~}
+%{ endif ~}
+%{ if length(node.taints) > 0 ~}
+          k3s_node_taints:
+%{ for taint in node.taints ~}
+            - "${taint}"
+%{ endfor ~}
+%{ endif ~}
+%{ endif ~}
+%{ endfor ~}
+    k3s_gpu:
+      hosts:
+%{ for name, node in nodes ~}
+%{ if length(node.pci_mappings) > 0 ~}
+        ${name}: {}
 %{ endif ~}
 %{ endfor ~}
     k3s:

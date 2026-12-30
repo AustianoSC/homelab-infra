@@ -2,9 +2,9 @@
 # kubernetes/argocd/applications/monitoring.yaml): metrics (VictoriaMetrics),
 # logs (VictoriaLogs) and Grafana. See docs/adr/0012-victoriametrics-for-observability.md.
 #
-# Everything with state or a control loop is pinned to k3s-worker-2 (8GB RAM,
+# Everything with state or a control loop is pinned to k3s-worker-2 (4GB RAM,
 # 50GB data disk), so metrics and logs never compete with Palworld on
-# k3s-worker-1 (14Gi limit). Only the node-exporter and vlagent DaemonSets run
+# k3s-worker-1 (6Gi limit). Only the node-exporter and vlagent DaemonSets run
 # on every node, including the control plane.
 
 # Argo CD installs this chart with a releaseName; the chart's scrape selectors
