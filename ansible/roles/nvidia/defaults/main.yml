@@ -1,0 +1,12 @@
+---
+# 580 is the last NVIDIA driver branch that supports Pascal (TITAN X, GTX 1080);
+# later branches drop compute capability 6.1. Intentionally not tracked by
+# Renovate: moving off 580 means replacing the GPUs.
+nvidia_driver_branch: "580"
+
+# Pinned NVIDIA Container Toolkit release, tracked by Renovate's regex manager
+# in .github/renovate.json5.
+# renovate: datasource=github-releases depName=NVIDIA/nvidia-container-toolkit
+nvidia_container_toolkit_version: "1.20.3"
+
+nvidia_expected_gpu_count: 2

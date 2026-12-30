@@ -1,0 +1,77 @@
+---
+- name: Install NVIDIA server driver and utilities (branch {{ nvidia_driver_branch }})
+  ansible.builtin.apt:
+    name:
+      - "nvidia-driver-{{ nvidia_driver_branch }}-server"
+      - "nvidia-utils-{{ nvidia_driver_branch }}-server"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+  notify: Reboot GPU node
+
+- name: Hold NVIDIA driver packages at branch {{ nvidia_driver_branch }}
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop:
+    - "nvidia-driver-{{ nvidia_driver_branch }}-server"
+    - "nvidia-utils-{{ nvidia_driver_branch }}-server"
+
+- name: Download NVIDIA Container Toolkit APT signing key
+  ansible.builtin.get_url:
+    url: https://nvidia.github.io/libnvidia-container/gpgkey
+    dest: /usr/share/keyrings/nvidia-container-toolkit-keyring.asc
+    mode: "0644"
+
+- name: Configure NVIDIA Container Toolkit APT repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/nvidia-container-toolkit.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://nvidia.github.io/libnvidia-container/stable/deb/amd64
+      Suites: /
+      Signed-By: /usr/share/keyrings/nvidia-container-toolkit-keyring.asc
+  register: nvidia_toolkit_repo
+
+# Pin the toolkit packages so `apt upgrade` in the base role never drifts ahead
+# of the version tracked in defaults/main.yml.
+- name: Pin NVIDIA Container Toolkit package versions
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/nvidia-container-toolkit
+    mode: "0644"
+    content: |
+      Package: nvidia-container-toolkit nvidia-container-toolkit-base libnvidia-container-tools libnvidia-container1
+      Pin: version {{ nvidia_container_toolkit_version }}-1
+      Pin-Priority: 1001
+
+- name: Install NVIDIA Container Toolkit {{ nvidia_container_toolkit_version }}
+  ansible.builtin.apt:
+    name:
+      - "nvidia-container-toolkit={{ nvidia_container_toolkit_version }}-1"
+      - "nvidia-container-toolkit-base={{ nvidia_container_toolkit_version }}-1"
+      - "libnvidia-container-tools={{ nvidia_container_toolkit_version }}-1"
+      - "libnvidia-container1={{ nvidia_container_toolkit_version }}-1"
+    state: present
+    allow_downgrade: true
+    update_cache: "{{ nvidia_toolkit_repo.changed }}"
+    lock_timeout: 300
+
+# Reboot now if the driver was just installed or changed, so the kernel module
+# is loaded before we verify the GPUs and before k3s starts.
+- name: Apply pending reboot after driver install
+  ansible.builtin.meta: flush_handlers
+
+- name: List GPUs visible to nvidia-smi
+  ansible.builtin.command: nvidia-smi -L
+  register: nvidia_smi_list
+  changed_when: false
+
+- name: Verify all expected GPUs are visible
+  ansible.builtin.assert:
+    that: nvidia_smi_list.stdout_lines | length == nvidia_expected_gpu_count
+    fail_msg: >-
+      Expected {{ nvidia_expected_gpu_count }} GPUs from `nvidia-smi -L`,
+      got {{ nvidia_smi_list.stdout_lines | length }}: {{ nvidia_smi_list.stdout }}
+    quiet: true

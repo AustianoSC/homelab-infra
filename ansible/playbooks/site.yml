@@ -44,6 +44,14 @@
   roles:
     - k3s_server
 
+# Install the NVIDIA driver and container toolkit before k3s starts on GPU
+# nodes so k3s detects nvidia-container-runtime and configures containerd.
+- name: NVIDIA drivers and container toolkit
+  hosts: k3s_gpu
+  become: true
+  roles:
+    - nvidia
+
 - name: K3s agents
   hosts: k3s_agent
   become: true

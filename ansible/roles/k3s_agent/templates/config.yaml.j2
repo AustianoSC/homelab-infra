@@ -2,3 +2,15 @@
 server: "{{ k3s_server_url }}"
 token: "{{ k3s_token }}"
 node-ip: "{{ ansible_host }}"
+{% if k3s_node_labels | default([]) | length > 0 %}
+node-label:
+{% for label in k3s_node_labels %}
+  - "{{ label }}"
+{% endfor %}
+{% endif %}
+{% if k3s_node_taints | default([]) | length > 0 %}
+node-taint:
+{% for taint in k3s_node_taints %}
+  - "{{ taint }}"
+{% endfor %}
+{% endif %}
