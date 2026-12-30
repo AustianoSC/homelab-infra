@@ -9,7 +9,7 @@ they are never rewritten to hide a change of mind.
 | [0001](0001-k3s-over-talos.md) | k3s on Ubuntu VMs, not Talos | Accepted |
 | [0002](0002-vms-over-lxc.md) | Full VMs, not LXC containers, for the nodes | Accepted |
 | [0003](0003-one-control-plane.md) | One control plane and two workers | Accepted |
-| [0004](0004-encrypted-state-in-s3.md) | OpenTofu state in S3, encrypted client-side | Accepted |
+| [0004](0004-encrypted-state-in-s3.md) | OpenTofu state in S3, encrypted client-side | Superseded by 0019 |
 | [0005](0005-metallb-over-servicelb.md) | MetalLB instead of k3s' servicelb | Accepted |
 | [0006](0006-local-path-over-longhorn.md) | local-path storage instead of Longhorn | Accepted |
 | [0007](0007-pull-based-gitops.md) | Pull-based GitOps with Argo CD | Accepted |
@@ -24,3 +24,4 @@ they are never rewritten to hide a change of mind.
 | [0016](0016-phoenix-for-llm-tracing.md) | Arize Phoenix for LLM tracing | Proposed |
 | [0017](0017-desktop-gpu-as-an-opportunistic-backend.md) | The desktop's RTX 4090 as an opportunistic backend behind LiteLLM | Proposed |
 | [0018](0018-delegated-authorization-for-agents-with-opa.md) | Delegated authorization for agents with OPA | Proposed |
+| [0019](0019-encrypted-state-in-cloudflare-r2.md) | OpenTofu state in Cloudflare R2, encrypted client-side | Accepted |

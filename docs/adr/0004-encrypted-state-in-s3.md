@@ -1,6 +1,6 @@
 # 0004. OpenTofu state in S3, encrypted client-side
 
-Status: Accepted (2026-10)
+Status: Superseded by [ADR 0019](0019-encrypted-state-in-cloudflare-r2.md) (originally Accepted 2026-10)
 
 ## Context
 

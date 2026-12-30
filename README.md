@@ -42,7 +42,7 @@ flowchart LR
     helm["Helm<br/>make argocd"]
   end
 
-  s3[("S3 bucket<br/>encrypted state")]
+  r2[("Cloudflare R2<br/>encrypted state")]
   vms["Proxmox<br/>3 VMs"]
   nodes["k3s cluster"]
   argo["Argo CD<br/>in the cluster"]
@@ -50,7 +50,7 @@ flowchart LR
 
   op -.-> tofu
   op -.-> ans
-  tofu <--> s3
+  tofu <--> r2
   tofu -->|"Proxmox API and SSH"| vms
   tofu -->|"writes the inventory"| ans
   ans -->|"SSH"| nodes
@@ -64,7 +64,7 @@ Design choices and their trade-offs are recorded in [docs/adr](docs/adr).
 ## Status
 
 - [x] Palworld server on a VM, reachable over WireGuard
-- [x] OpenTofu with client-side encrypted state in a versioned S3 bucket
+- [x] OpenTofu with client-side encrypted state in Cloudflare R2
 - [x] k3s cluster provisioned by OpenTofu, configured by Ansible
 - [x] MetalLB giving Services fixed LAN addresses
 - [x] Lint CI (OpenTofu, Ansible, secret scanning)
@@ -135,13 +135,13 @@ skips the hooks, so CI runs the same secret scan as a backstop. The config is
 
 ## Run it
 
-You need an existing Proxmox host, an S3 bucket for state, and a 1Password
-vault with the secrets listed in the `.env.tpl` files. The one-time setup
-(Proxmox API user, bucket, ssh key, 1Password items) is in
+You need an existing Proxmox host, a Cloudflare R2 bucket for state, and a
+1Password vault with the secrets listed in the `.env.tpl` files. The one-time
+setup (Proxmox API user, bucket, ssh key, 1Password items) is in
 [docs/bootstrap.md](docs/bootstrap.md).
 
-Tools: [OpenTofu](https://opentofu.org) 1.8+, Ansible, `helm`, `kubectl`, the
-1Password CLI (`op`) and the AWS CLI. `make lint` also needs `ansible-lint`,
+Tools: [OpenTofu](https://opentofu.org) 1.8+, Ansible, `helm`, `kubectl` and
+the 1Password CLI (`op`). `make lint` also needs `ansible-lint`,
 [shellcheck](https://www.shellcheck.net) (`brew install shellcheck`),
 [tflint](https://github.com/terraform-linters/tflint) (`brew install tflint` on
 macOS; on Linux, the install script in its README) and

@@ -33,7 +33,7 @@ jobs:
       - name: Check formatting
         run: tofu fmt -check -recursive -diff infra
 
-      # -backend=false: no AWS access needed. The dummy passphrase only
+      # -backend=false: no remote state access needed. The dummy passphrase only
       # satisfies the encryption block's required variable (16+ characters).
       - name: Validate
         working-directory: infra

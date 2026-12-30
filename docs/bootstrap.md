@@ -7,11 +7,11 @@ it is managed by this repo, because it is what the repo's own tooling needs.
 
 On the WSL desktop, install OpenTofu (the `deb` method from
 [opentofu.org](https://opentofu.org/docs/intro/install/)), Ansible and
-ansible-lint through `pipx`, and `kubectl`, `helm`, the 1Password CLI and the
-AWS CLI from their own docs. On macOS:
+ansible-lint through `pipx`, and `kubectl`, `helm` and the 1Password CLI from
+their own docs. On macOS:
 
 ```bash
-brew install opentofu ansible ansible-lint kubectl helm 1password-cli awscli tflint pre-commit
+brew install opentofu ansible ansible-lint kubectl helm 1password-cli tflint pre-commit
 ```
 
 On every machine, run `make hooks` once in the clone, to install the git
@@ -40,8 +40,11 @@ pre-commit hooks (see the README).
    ssh-add -L          # the key must be listed
    ```
 
-   An empty agent shows up as `EOF` or `connection reset` during `tofu apply`,
-   and repeated failures make sshd back off for a while.
+   An empty agent shows up as `EOF`, `connection reset`, or `unable to
+   authenticate` during `tofu apply`, and repeated failures make sshd back off
+   for a while. On macOS with the 1Password SSH agent (`IdentityAgent` in
+   `~/.ssh/config`), also export `SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"`
+   in `~/.zshrc` so the provider sees the agent.
 4. A machine that isn't the one that first applied needs its public key in
    `local.ssh_public_keys` in `infra/access.tf`, then an apply, so every machine
    renders identical cloud-init.
@@ -73,6 +76,7 @@ and `local` must allow `import` for the Ubuntu cloud image.
 | --- | --- | --- | --- |
 | `proxmox-tofu` | `token` | OpenTofu | The full token string, see above |
 | `tofu-state` | `password` | OpenTofu | The state encryption passphrase. **If it's lost the state can't be read.** |
+| `r2-tofu-state` | `access-key-id`, `secret-access-key`, `endpoint` | OpenTofu | Bucket-scoped Cloudflare R2 API token (`Object Read & Write`) and S3 endpoint (`https://<account-id>.r2.cloudflarestorage.com`) |
 | `k3s` | `password` | Ansible | The cluster join token. It is baked in at install time, so it can't be changed later |
 | `homelab-eso-service-account` | `credential` | `make eso-token` | The 1Password service account token External Secrets uses (read-only on the `homelab-k8s` vault, with an expiry). It lives here, not in `homelab-k8s` |
 Generate the two random ones with:
@@ -115,24 +119,25 @@ create a new one, update that item's `credential` field and run
 `make eso-token` again. A new app adds its items here and an `ExternalSecret`
 next to its manifests.
 
-## State bucket (AWS)
+## State bucket (Cloudflare R2)
 
-State lives in the versioned S3 bucket named in `infra/backend.tf`, reached
-through an AWS SSO profile (no long-lived access key). For example:
+State lives in the Cloudflare R2 bucket named in `infra/backend.tf`
+(`homelab-tofu-state`), accessed through OpenTofu's S3-compatible backend with
+native lockfile locking (`use_lockfile = true`).
 
-```bash
-aws s3api create-bucket --bucket lab-terratofu-state --region us-west-2 \
-  --create-bucket-configuration LocationConstraint=us-west-2
-aws s3api put-bucket-versioning --bucket lab-terratofu-state \
-  --versioning-configuration Status=Enabled
-aws s3api put-public-access-block --bucket lab-terratofu-state \
-  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-```
+1. In the Cloudflare dashboard under **R2 Object Storage**, create the bucket
+   `homelab-tofu-state` with public access disabled.
+2. Under **Manage R2 API Tokens**, create a token with **Object Read & Write**
+   scoped to `homelab-tofu-state` only.
+3. Save the Access Key ID, Secret Access Key, and S3 endpoint
+   (`https://<account-id>.r2.cloudflarestorage.com`) in 1Password as the
+   `r2-tofu-state` item listed above.
 
-Then `aws sso login --profile austin-sandbox` before any OpenTofu command, with
-`AWS_PROFILE=austin-sandbox` exported. The state is also encrypted client-side,
-so the bucket never holds readable state. See
-[ADR 0004](adr/0004-encrypted-state-in-s3.md).
+`infra/.env.tpl` injects `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+`AWS_ENDPOINT_URL_S3` via `op run`, and the `Makefile` unsets `AWS_PROFILE` so
+any AWS CLI profile in your shell doesn't interfere. The state is also encrypted
+client-side, so the bucket never holds readable state. See
+[ADR 0019](adr/0019-encrypted-state-in-cloudflare-r2.md).
 
 ## Then
 
