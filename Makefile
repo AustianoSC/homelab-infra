@@ -1,6 +1,5 @@
-# Run everything from the repo root. Secrets come from 1Password via `op run`,
-# so you need to be signed in (`op signin`) and, for state, logged in to AWS.
-# in the aws cli.
+# Run everything from the repo root. Secrets (including R2 state credentials)
+# come from 1Password via `op run`, so you need to be signed in (`op signin`).
 #
 # `make` with no target lists what's available.
 
@@ -26,11 +25,13 @@ VALIDATE_VENV := .venv-validate
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
+# Unset AWS_PROFILE so any ambient AWS CLI profile in the shell doesn't override
+# the Cloudflare R2 credentials injected from 1Password.
 plan: ## Preview infrastructure changes (read-only)
-	cd infra && op run --env-file=.env.tpl -- tofu plan
+	cd infra && env -u AWS_PROFILE op run --env-file=.env.tpl -- tofu plan
 
 apply: ## Create or update the VMs (OpenTofu)
-	cd infra && op run --env-file=.env.tpl -- tofu apply
+	cd infra && env -u AWS_PROFILE op run --env-file=.env.tpl -- tofu apply
 
 cluster: ## Configure the nodes and install k3s (Ansible, idempotent)
 	cd ansible && ansible-galaxy collection install -r requirements.yml
@@ -88,7 +89,7 @@ wg-peer: ## Make a new peer's key (stored in 1Password) and print its router.yml
 up: apply forget-hostkeys cluster eso-token argocd ## Build everything from nothing: VMs, k3s, Argo CD (which deploys the rest)
 
 destroy: ## Delete all three VMs and their disks (asks first)
-	cd infra && op run --env-file=.env.tpl -- tofu destroy
+	cd infra && env -u AWS_PROFILE op run --env-file=.env.tpl -- tofu destroy
 
 forget-hostkeys: ## Drop stale SSH host keys for the nodes (they change on every rebuild)
 	@# The node list comes from the inventory OpenTofu renders from local.nodes
