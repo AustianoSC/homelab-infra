@@ -14,7 +14,12 @@
 
   "pre-commit": { enabled: true },
   argocd: { managerFilePatterns: ["/^kubernetes/argocd/applications/.+\\.yaml$/"] },
-  kubernetes: { managerFilePatterns: ["/^kubernetes/apps/.+\\.yaml$/"] },
+  kubernetes: {
+    managerFilePatterns: [
+      "/^kubernetes/apps/.+\\.yaml$/",
+      "/^kubernetes/infra/gpu-monitoring/.+\\.yaml$/",
+    ],
+  },
 
   customManagers: [
     {
@@ -23,6 +28,7 @@
       managerFilePatterns: [
         "/^Makefile$/",
         "/^ansible/inventory/group_vars/all\\.yml$/",
+        "/^ansible/roles/nvidia/defaults/main\\.yml$/",
         "/^\\.github/workflows/.+\\.ya?ml$/",
       ],
       matchStrings: [
@@ -66,6 +72,13 @@
       description: "Tags are v1.13.1; CI wants 1.13.1",
       matchPackageNames: ["opentofu/opentofu"],
       extractVersion: "^v(?<version>.+)$",
+    },
+    {
+      description: "Tags are v1.20.3; apt pins 1.20.3-1",
+      matchPackageNames: ["NVIDIA/nvidia-container-toolkit"],
+      extractVersion: "^v(?<version>.+)$",
+      addLabels: ["needs-make"],
+      prBodyNotes: ["Merging changes nothing on the cluster. Run `make cluster` afterwards."],
     },
     {
       matchDepNames: ["argo-cd"],
